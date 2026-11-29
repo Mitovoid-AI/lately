@@ -6,6 +6,7 @@ import {
   DEFAULT_PREFERENCES,
   SAVE_STAGES,
   type ApiErrorCode,
+  type ApiKey,
   type CategoryCount,
   type Channel,
   type CuratedFeed,
@@ -35,6 +36,8 @@ const KNOWN_CODES: ApiErrorCode[] = [
   "BAD_REQUEST",
   "TOO_LARGE",
   "EXPORT_FAILED",
+  "PRO_REQUIRED",
+  "KEY_LIMIT",
   "SERVER",
 ];
 
@@ -162,6 +165,17 @@ function toInstagramLink(raw: Raw | undefined): InstagramLink {
     linked_at: str("linked_at"),
     code: str("code"),
     code_expires_at: str("code_expires_at"),
+  };
+}
+
+function toApiKey(raw: Raw): ApiKey {
+  return {
+    id: String(raw.id),
+    name: String(raw.name ?? ""),
+    prefix: String(raw.prefix ?? ""),
+    created_at: String(raw.created_at ?? ""),
+    last_used_at: strOf(raw, "last_used_at"),
+    revoked_at: strOf(raw, "revoked_at"),
   };
 }
 
@@ -332,5 +346,11 @@ export function createHttpApi(o: {
     getInstagramLink: async () => toInstagramLink(await request<Raw | undefined>("GET", "/me/instagram")),
     createInstagramCode: async () => toInstagramLink(await request<Raw | undefined>("POST", "/me/instagram/code")),
     unlinkInstagram: () => call("DELETE", "/me/instagram"),
+    listApiKeys: async () => listOf(await request("GET", "/me/api-keys")).map(toApiKey),
+    createApiKey: async (name) => {
+      const raw = (await request<Raw>("POST", "/me/api-keys", { name })) ?? {};
+      return { key: toApiKey((raw.key ?? {}) as Raw), secret: String(raw.secret ?? "") };
+    },
+    revokeApiKey: (id) => call("DELETE", `/me/api-keys/${seg(id)}`),
   };
 }

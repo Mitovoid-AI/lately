@@ -197,6 +197,23 @@ export interface CuratedFeed {
   sections: CuratedSection[];
 }
 
+/** A personal API key (Lately Pro): lets an agent or tool read the person's saves, never change them. */
+export interface ApiKey {
+  id: string;
+  name: string;
+  /** The key's first characters ("lately_ab12c"); the whole key is shown only when it is made. */
+  prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
+
+/** POST /me/api-keys: the new key, and the secret itself, shown this once. */
+export interface ApiKeyCreated {
+  key: ApiKey;
+  secret: string;
+}
+
 /** POST /billing/sync: the plan the server now holds for the signed-in user. */
 export interface PlanSync {
   plan: Me["plan"];
@@ -232,6 +249,10 @@ export type ApiErrorCode =
   | "TOO_LARGE"
   /** 500 from GET /me/export: the archive could not be built. */
   | "EXPORT_FAILED"
+  /** 403: this needs Lately Pro (API keys). */
+  | "PRO_REQUIRED"
+  /** 409 from POST /me/api-keys: the 5 active keys are all in use. */
+  | "KEY_LIMIT"
   | "NETWORK"
   | "SERVER";
 
@@ -326,6 +347,12 @@ export interface LatelyApi {
   createInstagramCode(): Promise<InstagramLink>;
   /** DELETE /me/instagram → 204 */
   unlinkInstagram(): Promise<void>;
+  /** GET /me/api-keys: every key made, newest first, revoked ones included */
+  listApiKeys(): Promise<ApiKey[]>;
+  /** POST /me/api-keys {name} → 201: PRO_REQUIRED without Pro, KEY_LIMIT past 5 active keys */
+  createApiKey(name: string): Promise<ApiKeyCreated>;
+  /** DELETE /me/api-keys/{id} → 204: the key stops working at once */
+  revokeApiKey(id: string): Promise<void>;
 }
 
 export type Endpoint = keyof LatelyApi;
@@ -365,6 +392,9 @@ const ENDPOINT_SET: Record<Endpoint, true> = {
   getInstagramLink: true,
   createInstagramCode: true,
   unlinkInstagram: true,
+  listApiKeys: true,
+  createApiKey: true,
+  revokeApiKey: true,
 };
 
 /** Every call in the contract. */

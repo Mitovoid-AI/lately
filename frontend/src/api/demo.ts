@@ -8,6 +8,7 @@ import {
   ApiError,
   CATEGORIES,
   DEFAULT_PREFERENCES,
+  type ApiKey,
   type CuratedFeed,
   type InstagramLink,
   type LatelyApi,
@@ -101,6 +102,8 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
   let plan: Me["plan"] = "free";
   let planExpiresAt: string | null = null;
   let instagram: InstagramLink = unlinked();
+  // Personal API keys (Lately Pro): the demo keeps them in memory like everything else.
+  let apiKeys: ApiKey[] = [];
   // Reads of GET /me/instagram since the last code: the second one finds it "sent".
   let instagramReads = 0;
 
@@ -478,6 +481,7 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
       plan = "free";
       planExpiresAt = null;
       instagram = unlinked();
+      apiKeys = [];
       await writeJson(store, PREFS_KEY, {});
     },
 
@@ -513,6 +517,38 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
       await wait();
       instagram = unlinked();
       instagramReads = 0;
+    },
+
+    async listApiKeys() {
+      await wait();
+      return apiKeys.map((k) => ({ ...k }));
+    },
+
+    async createApiKey(name) {
+      await wait();
+      if (plan === "free") throw new ApiError("PRO_REQUIRED", 403, "API keys are part of Lately Pro.");
+      if (apiKeys.filter((k) => !k.revoked_at).length >= 5) {
+        throw new ApiError("KEY_LIMIT", 409, "You can have 5 keys at a time. Revoke one first.");
+      }
+      let secret = "lately_";
+      for (let i = 0; i < 32; i++) secret += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)].toLowerCase();
+      const key: ApiKey = {
+        id: `key-${apiKeys.length + 1}`,
+        name: name.trim(),
+        prefix: secret.slice(0, 12),
+        created_at: new Date(now()).toISOString(),
+        last_used_at: null,
+        revoked_at: null,
+      };
+      apiKeys = [key, ...apiKeys];
+      return { key: { ...key }, secret };
+    },
+
+    async revokeApiKey(id) {
+      await wait();
+      const key = apiKeys.find((k) => k.id === id);
+      if (!key) throw new ApiError("NOT_FOUND", 404, "Key not found.");
+      key.revoked_at = key.revoked_at ?? new Date(now()).toISOString();
     },
 
     async getCurated(): Promise<CuratedFeed> {

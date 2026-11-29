@@ -468,6 +468,19 @@ export function AccountScreen() {
             </Reveal>
           ) : null}
 
+          {/* Pro: read-only API keys for Claude and other tools (#54); the screen explains Pro. */}
+          <Reveal index={5}>
+            <SettingsSection icon="tune" title="Developer">
+              <SettingsRow
+                icon="link"
+                title="API keys"
+                subtitle="Let Claude and other tools read your saves (Lately Pro)"
+                onPress={() => router.push("/api-keys")}
+                right={chevron}
+              />
+            </SettingsSection>
+          </Reveal>
+
           <Reveal index={5}>
             <SettingsSection icon="shield" title="Sign-in and data">
               <SettingsRow icon="link" title="Sign-in methods" subtitle="How you sign in to Lately">

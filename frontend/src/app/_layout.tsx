@@ -146,6 +146,8 @@ function RootStack() {
         <Stack.Screen name="help" />
         <Stack.Screen name="licenses" />
         <Stack.Screen name="instagram" />
+        {/* Pro: personal API keys for agents and tools (#54), opened from Account. */}
+        <Stack.Screen name="api-keys" />
         {/* A new account's first stop: connect Instagram. No back swipe; Home opens once connected. */}
         <Stack.Screen name="connect-instagram" options={{ gestureEnabled: false }} />
         {/* Lately Pro: slides up over whatever sent you here (the save sheet, Account, Home). */}
