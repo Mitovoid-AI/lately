@@ -1,7 +1,7 @@
 // Builds the public web pages Google Play needs (privacy policy, terms, account deletion) from the
 // same legal/*.md the app bundles, plus the product landing page with the test-APK download, into
-// ../docs/site/. Plain HTML + CSS and one tiny script (theme.js, the landing page's light/dark
-// switch): no trackers, no third-party requests (the landing page's fonts and images are
+// ../docs/site/. Plain HTML + CSS and two tiny scripts for the landing page (theme.js, its
+// light/dark switch; landing.js, its search demo): no trackers, no third-party requests (its fonts and images are
 // self-hosted in docs/site/assets/). GitHub Pages and Vercel (docs/vercel.json) serve the folder
 // (.github/workflows/pages.yml); it can also be uploaded as-is to any static host
 // (docs/play-store/hosting.md).
@@ -201,37 +201,84 @@ function legalPage(doc, title, description, intro) {
   return page({ file: `${doc}.html`, title: `${title} | ${SITE.appName}`, description, body });
 }
 
-// Sample saves for the card rail: the demo account's own saves and photos (frontend/assets/stitch,
-// resized into docs/site/assets/saves). The middle one sits behind the phone on wide screens.
-const RAIL = [
-  { img: "rainier", title: "Mount Rainier in 3 days on $400", meta: "@sample.trails", tag: "Food & Places", tint: "food" },
-  { img: "github", title: "5 GitHub search tricks to find great repos", meta: "@sample.dev", tag: "Dev & Tools", tint: "dev" },
-  { img: "kyoto-cafe", title: "Kyoto-style pour-over bar hidden in Southeast Portland", meta: "@sample.coffee", tag: "Food & Places", tint: "food" },
-  { img: "espresso-bar", title: "The espresso bar with a 20-seat reading room", meta: "@sample.cafe", tag: "Food & Places", tint: "food" },
-  { img: "momos", title: "Hole-in-the-wall momo spot in Jackson Heights", meta: "Momo Point · $15 for two", tag: "Food & Places", tint: "food" },
-  { img: "stretch", title: "10-minute desk stretch flow", meta: "@sample.mobility", tag: "Fitness", tint: "fit" },
-  { img: "boots", title: "Hiking boots under $150 that actually grip", meta: "@sample.trails", tag: "Fitness", tint: "fit" },
+// The search demo's sample saves: the demo account's own saves and photos (frontend/assets/stitch,
+// resized into docs/site/assets/saves). "why" mirrors the app's match chips (what the query hit).
+const SEARCH_DEMO = [
+  {
+    q: "reading room cafe",
+    img: "espresso-bar",
+    title: "The espresso bar with a 20-seat reading room",
+    tag: "Food & Places",
+    tint: "food",
+    meta: "@sample.cafe · 2w",
+    why: ["Your note: “work from cafe”", "Title: reading room"],
+  },
+  {
+    q: "rainier on a budget",
+    img: "rainier",
+    title: "Mount Rainier in 3 days on $400",
+    tag: "Food & Places",
+    tint: "food",
+    meta: "@sample.trails · 1w",
+    why: ["Title: Rainier", "Price: $400"],
+  },
+  {
+    q: "github search tricks",
+    img: "github",
+    title: "5 GitHub search tricks to find great repos",
+    tag: "Dev & Tools",
+    tint: "dev",
+    meta: "@sample.dev · 2d",
+    why: ["Your note: “job search tips”", "Title: GitHub"],
+  },
+  {
+    q: "momo place cash only",
+    img: "momos",
+    title: "Hole-in-the-wall momo spot in Jackson Heights",
+    tag: "Food & Places",
+    tint: "food",
+    meta: "@sample.foodie · 5d",
+    why: ["Place: Momo Point", "Summary: cash only"],
+  },
 ];
 
 /** A phone frame around a real app screenshot (docs/site/assets/shots, from the store capture). */
-function phone(cls, shot, alt, darkShot) {
+function phone(cls, shot, alt, darkShot, height = 1559) {
   // With a dark screenshot both are in the page and CSS shows the one matching the theme (the
   // visitor's choice or the device's); lazy loading skips the hidden one.
   const img = (name, extra) =>
-    `<img${extra} src="assets/shots/${name}.webp" alt="${escapeHtml(alt)}" width="720" height="1559" loading="lazy">`;
+    `<img${extra} src="assets/shots/${name}.webp" alt="${escapeHtml(alt)}" width="720" height="${height}" loading="lazy">`;
   const imgs = darkShot ? img(shot, ' class="shot-light"') + img(darkShot, ' class="shot-dark"') : img(shot, "");
   return `<figure class="phone ${cls}">${imgs}</figure>`;
 }
 
 const THEME_ICONS = `<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>`;
 
-/** The product landing page. It has its own header and stylesheet (landing.css); the policy pages
- * keep the plain layout from page(). */
+const ICON = {
+  download: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>`,
+  search: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>`,
+  clear: `<svg class="clear" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>`,
+  pin: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>`,
+  play: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>`,
+};
+
+/** The product landing page. It has its own header, stylesheet (landing.css) and the search demo's
+ * script (landing.js); the policy pages keep the plain layout from page(). */
 function landingPage() {
   const app = escapeHtml(SITE.appName);
   const dl = download();
-  const rail = RAIL.map(
-    (s) => `<li class="save save-${s.tint}"><img src="assets/saves/${s.img}.webp" alt="" width="560" height="420" loading="lazy"><div><p class="save-title">${escapeHtml(s.title)}</p><p class="save-meta">${escapeHtml(s.meta)}</p><span class="tag">${escapeHtml(s.tag)}</span></div></li>`,
+  const icon = `<img src="assets/icon.png" alt="" width="32" height="32">`;
+  const queries = SEARCH_DEMO.map(
+    (s, i) => `<button type="button" data-q="${i}" aria-pressed="${i === 0}">${escapeHtml(s.q)}</button>`,
+  ).join("");
+  const queriesStatic = SEARCH_DEMO.map((s) => `<li>${escapeHtml(s.q)}</li>`).join("");
+  const hits = SEARCH_DEMO.map(
+    (s, i) => `<article class="hit"${i ? " hidden" : ""}>
+<img src="assets/saves/${s.img}.webp" alt="" width="560" height="420" loading="lazy">
+<div class="hit-body"><p class="hit-title">${escapeHtml(s.title)}</p>
+<p class="hit-meta"><span class="cat cat-${s.tint}">${escapeHtml(s.tag)}</span><span>${escapeHtml(s.meta)}</span></p>
+<ul class="why" aria-label="Matched">${s.why.map((w) => `<li>${escapeHtml(w)}</li>`).join("")}</ul></div>
+</article>`,
   ).join("\n");
   const email = isPlaceholder(SITE.supportEmail) ? "" : `<p>Questions: ${emailHtml()}</p>`;
   return `<!doctype html>
@@ -245,34 +292,51 @@ function landingPage() {
 <link rel="icon" href="assets/icon.png">
 <link rel="preload" href="assets/fonts/bricolage-800.woff" as="font" type="font/woff" crossorigin>
 <script src="theme.js"></script>
+<script src="landing.js" defer></script>
 ${ANALYTICS}<link rel="stylesheet" href="landing.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top wrap">
-<a class="logo" href="index.html"><img src="assets/icon.png" alt="" width="32" height="32">${app}</a>
-<nav aria-label="Sections"><a href="#how">How it works</a><a href="#cards">Cards</a><a href="#search">Search</a></nav>
+<a class="logo" href="index.html">${icon}${app}</a>
+<nav aria-label="Sections"><a href="#how">How it works</a><a href="#search">Search</a><a href="#agents">Agents</a><a href="#download">Free &amp; Pro</a></nav>
 <div class="top-actions">
 <button class="theme-toggle" type="button" aria-label="Switch between light and dark mode" hidden>${THEME_ICONS}</button>
-<a class="pill pill-outline" href="${dl.href}">Download App</a>
+<a class="btn btn-line" href="${dl.href}">Download</a>
 </div>
 </header>
 <main id="main">
 <section class="hero wrap">
+<div class="hero-text">
 <h1 class="display"><span class="bold">Save the reel</span><span class="thin">Find it later</span></h1>
-<div class="hero-panel">
-<svg class="loop" viewBox="0 0 1200 400" preserveAspectRatio="xMinYMax slice" aria-hidden="true"><path d="M-40 330C120 360 260 300 380 250 500 200 610 175 640 230 670 290 600 330 560 290 520 250 590 170 700 170 860 170 960 320 1240 300"/></svg>
-<p class="hero-copy">Share an Instagram reel to ${app} and it writes the reel down for you: what it was, the places, the prices, the steps. Weeks later, type what you remember and it comes back.</p>
-<a class="pill pill-solid" href="${dl.href}">Download for Android</a>
-<p class="meta">${dl.facts}. Android app, installed from this page.</p>
+<p class="lede">Share an Instagram reel to ${app} and it writes the reel down as a card: the places, the prices, the steps. Weeks later, type what you remember and it comes back.</p>
+<div class="cta-row"><a class="btn btn-accent" href="${dl.href}">${ICON.download}Download for Android</a><a class="text-link" href="#how">See how it works</a></div>
+<p class="meta">${dl.facts} · Android · Free plan: 20 saves a month</p>
 </div>
-${phone("hero-phone", "home-light", "Lately's Home screen: a search bar, saved reels to revisit, and a grid of recently saved reels.", "home-dark")}
+<figure class="stage" role="img" aria-label="A reel about momos, shared to ${app}, becomes a card: Hole-in-the-wall momo spot in Jackson Heights. Momo Point, $15 for two, cash only, with a short summary and the note &ldquo;dinner to try&rdquo;.">
+<div class="stage-back"></div>
+<div class="reel"><img src="assets/saves/momo-reel.webp" alt="" width="336" height="448"><span class="reel-play">${ICON.play}</span><span class="reel-who">@sample.foodie</span></div>
+<svg class="flow" viewBox="0 0 100 90" aria-hidden="true"><path pathLength="1" d="M8 4C8 50 40 74 90 76"/><path pathLength="1" d="M78 66l13 10-14 8"/></svg>
+<span class="flow-label">Share to ${app}</span>
+<div class="mock-card">
+<img src="assets/saves/momos.webp" alt="" width="560" height="420">
+<div class="mc">
+<p class="mc-top"><span class="cat cat-food">Food &amp; Places</span><span>@sample.foodie</span></p>
+<p class="mc-title">Hole-in-the-wall momo spot in Jackson Heights</p>
+<ul class="mc-chips"><li>${ICON.pin}Momo Point</li><li>$15 for two</li><li>Cash only</li></ul>
+<p class="mc-sum">Steamed Himalayan momos with tomato chutney. Cash only, about $15 for two.</p>
+<p class="mc-note"><span>Your note</span>&ldquo;dinner to try&rdquo;</p>
+</div>
+</div>
+</figure>
 </section>
 <section class="how wrap" id="how">
-${phone("how-phone", "pending-light", "A new save in progress: got the reel, listening to it, finding places and steps, card ready.")}
-<div>
+${phone("how-phone reveal", "pending-light", "A new save in progress: got the reel, listening to it, finding places and steps, card ready.")}
+<div class="how-text">
 <h2 class="display"><span class="bold">Share it.</span><span class="thin">${app} does the rest</span></h2>
-<p class="lede">In Instagram, tap Share and pick ${app}, or paste the reel's link. You don't have to wait: the card is written while you keep scrolling.</p>
+<p class="lede">In Instagram, open the reel and tap</p>
+<ol class="path" aria-label="Share, then Share to, then ${app}"><li>Share</li><li>Share to&hellip;</li><li>${icon}${app}</li></ol>
+<p class="aside">Or copy the reel's link and paste it in the app. Add a line on why you saved it if you like: search reads that too. No need to wait, the card is written while you keep scrolling.</p>
 <ol class="steps">
 <li><strong>Got the reel</strong><span>The link and the caption arrive.</span></li>
 <li><strong>Listening to it</strong><span>What is said in the reel is turned into text.</span></li>
@@ -281,35 +345,107 @@ ${phone("how-phone", "pending-light", "A new save in progress: got the reel, lis
 </ol>
 </div>
 </section>
-<section class="cards" id="cards">
-<div class="cards-top wrap">
-<div>
-<h2 class="display"><span class="bold">Every reel</span><span class="bold">becomes a card</span></h2>
-<p class="lede">A title and a short summary, the places with directions, prices, steps and tags. Add your own note on why you saved it.</p>
-<a class="pill pill-solid" href="${dl.href}">Download App</a>
+<section class="cards wrap" id="cards">
+<h2 class="display"><span class="bold">Every reel</span><span class="thin">becomes a card</span></h2>
+<p class="lede">${app} reads the reel's caption, listens to what is said in it and looks at the thumbnail. Then it writes the card.</p>
+<div class="anatomy">
+<ol class="notes notes-a">
+<li><strong>Back to the reel</strong><span>One tap opens the original in Instagram.</span></li>
+<li><strong>A title, a category, tags</strong><span>Named for what the reel is about.</span></li>
+<li><strong>Places, prices, details</strong><span>Places open in your maps app.</span></li>
+</ol>
+<div class="anatomy-phone">${phone("cards-phone", "card-light", "A saved reel's card: Hole-in-the-wall momo spot in Jackson Heights, with the place, the price, a short summary, your note and a Directions button.")}<span class="mark m1" aria-hidden="true">1</span><span class="mark m2" aria-hidden="true">2</span><span class="mark m3" aria-hidden="true">3</span><span class="mark mark-r m4" aria-hidden="true">4</span><span class="mark mark-r m5" aria-hidden="true">5</span></div>
+<ol class="notes notes-b">
+<li><strong>A short summary</strong><span>The gist in a sentence or two. Recipes and how-tos get their steps.</span></li>
+<li><strong>Your note</strong><span>Why you saved it, in your own words. Search reads it too.</span></li>
+</ol>
 </div>
-${phone("cards-phone", "card-light", "A saved reel's card with the place, price, a short summary and a Directions button.")}
-<div class="find" id="search">
-<p class="find-line">Find it by what you remember</p>
-<p>Search reads the whole card and your notes, not only the title. Type it the way you'd say it:</p>
-<ul class="queries"><li>reading room cafe</li><li>momo place cash only</li><li>rainier on a budget</li></ul>
-</div>
-</div>
-<ul class="rail" aria-label="Sample saves">
-${rail}
-</ul>
-<p class="rail-note wrap">Sample saves from ${app}'s demo account.</p>
 </section>
-<section class="final wrap">
-<div class="final-panel">
+<section class="search wrap" id="search">
+<div class="search-text">
+<h2 class="display"><span class="bold">Type what</span><span class="bold">you remember</span><span class="thin">It comes back</span></h2>
+<p class="lede">Search reads the whole card and your note, not only the title, and copes with typos and different spellings. Try one:</p>
+<div class="queries" hidden>${queries}</div>
+<ul class="queries queries-static">${queriesStatic}</ul>
+<p class="meta">A demo with sample saves from ${app}'s demo account.</p>
+</div>
+<div class="search-mock reveal" data-demo>
+<div class="sfield">${ICON.search}<span class="sq">${escapeHtml(SEARCH_DEMO[0].q)}</span><span class="caret"></span>${ICON.clear}</div>
+<p class="slabel">Best match</p>
+<div class="hits" aria-live="polite">
+${hits}
+</div>
+</div>
+</section>
+<section class="stacks wrap" id="stacks">
+<div class="panel stacks-panel">
+<div class="stacks-text">
+<h2 class="display"><span class="bold">Stacks</span><span class="thin">for trips, food, workouts</span></h2>
+<p class="lede">Group saves your way, like &ldquo;Cafes to try&rdquo; or &ldquo;Pacific Northwest trip&rdquo;.</p>
+<ul class="perks">
+<li><strong>Back for you.</strong> <span>Recent saves, saves without a note yet and older ones you forgot come back on Home.</span></li>
+<li><strong>Light or dark.</strong> <span>Pick your reading font and text size too.</span></li>
+<li><strong>Offline is fine.</strong> <span>Reels you share offline are saved when you're back online.</span></li>
+<li><strong>Yours to keep.</strong> <span>Download your saves, notes and stacks as a file, or delete it all, anytime.</span></li>
+<li><strong>No ads, no trackers.</strong> <span>${app} does not ask for your camera, photos, contacts or location.</span></li>
+</ul>
+</div>
+<div class="duo reveal">
+${phone("duo-home", "home-light", "Lately's Home screen: a search bar, saves to revisit and recently saved reels.", "home-dark")}
+${phone("duo-stacks", "stacks-light", "Lately's Stacks screen: Food and coffee, Job hunt, Pacific Northwest trip and Mobility routine.", null, 1426)}
+</div>
+</div>
+</section>
+<section class="dm wrap" id="dm">
+<div class="dm-text">
+<p class="status">Early testers</p>
+<h2 class="h2-plain">Or send the reel by DM to @latelyinsta02</h2>
+<p>Connect your Instagram once with a one-time code from the app. After that, tap Share on any reel and send it to ${app}'s account: it's saved to your library and ${app} replies in the chat. A message sent right after becomes the save's note.</p>
+<p class="meta">Open to early testers while Meta reviews ${app}'s Instagram access. Sharing to the app works for everyone.</p>
+</div>
+<figure class="dm-mock reveal" role="img" aria-label="A chat with latelyinsta02: you send a reel, ${app} replies &ldquo;Saved to ${app}. Your card will be ready in about 30 seconds.&rdquo;, and your next message, &ldquo;dinner to try&rdquo;, becomes the note.">
+<p class="dm-head">${icon}latelyinsta02</p>
+<div class="b b-out b-reel"><img src="assets/saves/momo-reel.webp" alt="" width="336" height="448" loading="lazy"><span>@sample.foodie</span></div>
+<p class="b b-in">Saved to ${app}. Your card will be ready in about 30 seconds.</p>
+<p class="b b-out">dinner to try</p>
+<p class="dm-note">becomes the note on that save</p>
+</figure>
+</section>
+<section class="agents wrap" id="agents">
+<div class="band">
+<div class="agents-text">
+<p class="status status-soon">Coming soon to ${app} Pro</p>
+<h2 class="display"><span class="bold">Ask your AI</span><span class="thin">about your saves</span></h2>
+<p class="lede">&ldquo;Plan my Goa trip from my saved reels.&rdquo; ${app} Pro will come with a read-only key and an MCP server, so Claude, or any agent that speaks MCP, can search your saves and use them.</p>
+<ul class="perks">
+<li><strong>Read-only.</strong> <span>An agent can read your cards and notes. It can never change or delete anything.</span></li>
+<li><strong>Your key, your call.</strong> <span>Revoke it in the app and it stops working at once.</span></li>
+</ul>
+<a class="text-link" href="https://github.com/${REPO}/issues/54">Follow it on GitHub</a>
+</div>
+<figure class="chat reveal" role="img" aria-label="Illustration of the planned feature: you ask an agent to plan a Goa trip from your saved reels; it searches your ${app} saves and answers with a three-day plan built from them.">
+<p class="chat-label">Illustration: not built yet</p>
+<p class="c c-you">Plan my Goa trip from my saved reels.</p>
+<p class="c-tool"><code>search_saves("goa")</code><span>6 saves</span></p>
+<div class="c c-ai"><p>You saved 6 reels about Goa. Here's a 3-day plan around them:</p><ol><li><strong>Day 1.</strong> Chapora Fort at sunset, then the fish thali place you saved.</li><li><strong>Day 2.</strong> The garden caf&eacute; in Assagao. Rent a scooter: your note says ask for the weekly rate.</li><li><strong>Day 3.</strong> The two beach shacks in Palolem. Both are cash only.</li></ol></div>
+</figure>
+</div>
+</section>
+<section class="final wrap" id="download">
+<div class="panel final-panel">
 <h2 class="display"><span class="bold">Stop losing</span><span class="thin">good reels</span></h2>
-<a class="pill pill-solid" href="${dl.href}">Download for Android</a>
+<a class="btn btn-accent btn-lg" href="${dl.href}">${ICON.download}Download for Android</a>
 <p class="meta">${dl.facts}</p>
+<dl class="plans">
+<div><dt>Free</dt><dd>20 saves a month. Cards, search, stacks and dark mode: all of it.</dd></div>
+<div><dt>${app} Pro</dt><dd>No monthly limit on saves. Agent access when it ships.</dd></div>
+</dl>
+<p class="fine">Android only for now. This is the test build from GitHub; a Google Play listing is on the way. The first time, Android asks you to allow installs from your browser.</p>
 </div>
 </section>
 </main>
 <footer class="bottom wrap">
-<a class="logo" href="index.html"><img src="assets/icon.png" alt="" width="32" height="32">${app}</a>
+<a class="logo" href="index.html">${icon}${app}</a>
 <nav aria-label="Policies"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="delete-account.html">Delete account</a></nav>
 <div>${email}<p>${app} is not affiliated with Instagram or Meta.</p></div>
 </footer>
@@ -449,25 +585,32 @@ footer.site .wrap { padding-top: 24px; padding-bottom: 32px; }
 footer.site p { margin: 0 0 8px; }
 `;
 
-// The landing page's look follows a reference the founder chose: huge two-line headlines (bold, then
-// light italic), a warm rounded panel with a drawn loop, real screenshots in phone frames, dark pill
-// buttons. Colours are the app's Daylight and Espresso tokens; fonts are the app's own.
+// The landing page keeps the founder's chosen headline style (huge two-line headlines: bold, then
+// light italic) and tells the product's story with real app visuals: a reel turning into a card,
+// screenshots in phone frames, an annotated card, a working search demo. Marigold (the app's one
+// accent) marks the download button, the share arrow and the card's callouts. Colours are the
+// app's Daylight and Espresso tokens; fonts are the app's own.
 // Espresso applies when the visitor picked dark, or the device is dark and they did not pick light.
 const LANDING_DARK = `
   --page: #15120F;
   --panel: #2A2219;
-  --loop: #3B2E1F;
   --ink: #F2ECE3;
   --ink-2: #B0A597;
   --hairline: #3A332B;
   --surface: #1E1A16;
-  --pill: #F2ECE3;
-  --on-pill: #15130F;
+  --chip: #29241E;
+  --accent: #E0961F;
+  --accent-pressed: #C98516;
+  --cat-food: #3B2418;
+  --cat-food-ink: #F2A27A;
+  --cat-dev: #1F2938;
+  --cat-dev-ink: #9DBBF0;
   --bezel: #050403;
   --ring: #3A332B;
-  --tint-food: #3A2D1C;
-  --tint-dev: #1F2938;
-  --tint-fit: #1E2C21;
+  --band: #1E1A16;
+  --band-2: #29241E;
+  --band-edge: #3A332B;
+  --lift: 0 0 0 1px #3A332B, 0 28px 56px -24px rgba(0, 0, 0, 0.75);
 `;
 const LANDING_CSS = `/* Generated by frontend/scripts/build-public-site.js. Fonts: Bricolage Grotesque and Inter (SIL OFL, assets/fonts). */
 @font-face { font-family: "Bricolage Grotesque"; font-weight: 800; font-display: swap; src: url(assets/fonts/bricolage-800.woff) format("woff"); }
@@ -478,18 +621,28 @@ const LANDING_CSS = `/* Generated by frontend/scripts/build-public-site.js. Font
   color-scheme: light dark;
   --page: #F6F4F0;
   --panel: #FCEFD9;
-  --loop: #F3DBB2;
   --ink: #15130F;
   --ink-2: #5C554A;
   --hairline: #E2DED6;
   --surface: #FFFFFF;
-  --pill: #15130F;
-  --on-pill: #FFFFFF;
+  --chip: #F1EEE8;
+  --accent: #E39A1E;
+  --accent-pressed: #CC8612;
+  --on-accent: #1A1208;
+  --cat-food: #FDE3D6;
+  --cat-food-ink: #9C3D12;
+  --cat-dev: #E4ECF8;
+  --cat-dev-ink: #1F4E9C;
   --bezel: #15130F;
   --ring: transparent;
-  --tint-food: #FCEFD9;
-  --tint-dev: #E4ECF8;
-  --tint-fit: #E3F0E4;
+  --band: #15120F;
+  --band-2: #1E1A16;
+  --band-edge: transparent;
+  --band-ink: #F2ECE3;
+  --band-ink-2: #B0A597;
+  --band-line: #3A332B;
+  --lift: 0 1px 2px rgba(21, 19, 15, 0.06), 0 28px 56px -24px rgba(21, 19, 15, 0.38);
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 .shot-dark, .theme-toggle .sun { display: none; }
 @media (prefers-color-scheme: dark) {
@@ -511,135 +664,363 @@ body {
 }
 img { display: block; max-width: 100%; height: auto; }
 a { color: inherit; }
-a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
 p { margin: 0 0 16px; }
+h1, h2 { text-wrap: balance; }
 .skip { position: absolute; left: -9999px; }
 .skip:focus { left: 16px; top: 8px; background: var(--page); padding: 8px 12px; z-index: 10; }
-.wrap { max-width: 1200px; margin-left: auto; margin-right: auto; padding-left: 24px; padding-right: 24px; }
+.wrap { max-width: 1200px; margin-left: auto; margin-right: auto; padding-left: 16px; padding-right: 16px; }
+section[id] { scroll-margin-top: 12px; }
 
-.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; }
+/* Header */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
 .logo {
   display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
   font: 800 1.375rem/1 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -0.01em;
 }
 .logo img { width: 32px; height: 32px; border-radius: 8px; }
-.top nav { display: flex; gap: 40px; }
+.top nav { display: none; gap: 32px; }
 .top nav a, .bottom nav a { text-decoration: none; font-size: 0.9375rem; padding: 8px 0; }
 .top nav a:hover, .bottom nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.top-actions { display: flex; align-items: center; gap: 8px; }
 
-.pill {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 12px 28px;
-  border-radius: 999px; font-weight: 600; font-size: 1rem; text-decoration: none; white-space: nowrap;
+/* Buttons and links */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 14px 26px;
+  border-radius: 999px; font: 600 1.0625rem/1 Inter, system-ui, sans-serif; text-decoration: none; white-space: nowrap;
+  transition: background-color 0.15s ease-out, color 0.15s ease-out, transform 0.15s var(--out);
 }
-.pill:hover { text-decoration: underline; text-underline-offset: 4px; }
-.pill-solid { background: var(--pill); color: var(--on-pill); }
-.pill-outline { border: 1.5px solid var(--ink); }
-.top-actions { display: flex; align-items: center; gap: 12px; }
+.btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.btn:active { transform: scale(0.97); }
+.btn-accent { background: var(--accent); color: var(--on-accent); }
+.btn-accent:hover { background: var(--accent-pressed); }
+.btn-line { min-height: 44px; padding: 10px 18px; font-size: 0.9375rem; border: 1.5px solid var(--ink); }
+.btn-line:hover { background: var(--ink); color: var(--page); }
+.btn-lg { min-height: 60px; padding: 18px 34px; font-size: 1.125rem; }
+.text-link {
+  display: inline-block; padding: 12px 0; font-weight: 600;
+  text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 6px;
+}
+.text-link:hover { text-decoration-color: var(--accent); }
 .theme-toggle {
-  display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
   border: 1.5px solid var(--ink); border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer;
 }
 .theme-toggle[hidden] { display: none; }
 .theme-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.theme-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
+/* Type */
 .display { margin: 0; font-weight: 400; line-height: 0.95; text-transform: uppercase; }
 .display .bold { display: block; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 800; letter-spacing: -0.025em; }
 .display .thin { display: block; font-family: Inter, system-ui, sans-serif; font-weight: 300; font-style: italic; letter-spacing: -0.035em; }
-.lede { font-size: 1.125rem; max-width: 34rem; margin: 24px 0 32px; }
-.meta { color: var(--ink-2); font-size: 0.875rem; margin: 16px 0 0; }
+.lede { font-size: 1.125rem; color: var(--ink-2); max-width: 34rem; margin: 20px 0 28px; }
+.meta { color: var(--ink-2); font-size: 0.875rem; margin: 14px 0 0; }
+.status {
+  display: inline-block; margin: 0 0 18px; padding: 6px 12px; border-radius: 8px;
+  background: var(--chip); font-size: 0.8125rem; font-weight: 600; line-height: 1.3;
+}
+.h2-plain {
+  margin: 0 0 16px; font: 800 clamp(1.75rem, 6.4vw, 2.75rem)/1.08 "Bricolage Grotesque", system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+.perks { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-width: 36rem; }
+.perks strong { font-weight: 600; }
+.perks span { color: var(--ink-2); }
+.cat { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; line-height: 1.3; }
+.cat-food { background: var(--cat-food); color: var(--cat-food-ink); }
+.cat-dev { background: var(--cat-dev); color: var(--cat-dev-ink); }
+.panel { background: var(--panel); border-radius: 28px; }
 
+/* Phone frame around a screenshot */
 .phone {
-  margin: 0; position: relative; padding: 9px; border-radius: 46px; background: var(--bezel);
+  margin: 0; position: relative; padding: 8px; border-radius: 15% / 7%; background: var(--bezel);
   box-shadow: 0 0 0 1px var(--ring), 0 40px 60px -36px rgba(21, 19, 15, 0.55);
 }
 .phone::before {
-  content: ""; position: absolute; top: 21px; left: 50%; width: 11px; height: 11px; margin-left: -5.5px;
+  content: ""; position: absolute; top: 2.8%; left: 50%; width: 3.4%; aspect-ratio: 1; margin-left: -1.7%;
   border-radius: 50%; background: #000; z-index: 1;
 }
-.phone img { width: 100%; border-radius: 37px; }
+/* Radii and the camera dot are relative, so small phones keep the same proportions as big ones. */
+.phone img { width: 100%; border-radius: 12.5% / 5.8%; }
 
-.hero {
-  display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto auto;
-  column-gap: 48px; padding-top: 28px; padding-bottom: 24px;
+/* Hero: a reel turning into a card */
+.hero { display: grid; gap: 40px; padding-top: 16px; padding-bottom: 72px; }
+.hero h1 { font-size: clamp(2.4rem, 10.4vw, 6rem); }
+.hero .lede { color: var(--ink); font-size: 1.1875rem; margin-top: 22px; }
+.cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.stage { position: relative; margin: 0; width: 100%; max-width: 560px; justify-self: center; padding: 12px 0 8px; }
+.stage-back { position: absolute; top: 72px; right: -8px; bottom: -16px; left: 24px; border-radius: 28px; background: var(--panel); }
+.reel {
+  position: absolute; left: 0; top: 18px; z-index: 1; width: 100px; border-radius: 14px; overflow: hidden;
+  transform: rotate(-6deg); box-shadow: var(--lift);
 }
-.hero h1 { grid-column: 1; grid-row: 1; font-size: clamp(2.4rem, 7.4vw, 6.6rem); padding-bottom: 44px; }
-.hero-panel {
-  grid-column: 1 / -1; grid-row: 2; position: relative; overflow: hidden;
-  background: var(--panel); border-radius: 32px; padding: 52px 420px 52px 52px;
+.reel img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; }
+.reel-play {
+  position: absolute; top: 7px; right: 7px; width: 24px; height: 24px; display: grid; place-items: center;
+  border-radius: 50%; background: rgba(21, 19, 15, 0.55);
 }
-.hero-panel > :not(.loop) { position: relative; }
-.loop { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; fill: none; stroke: var(--loop); stroke-width: 26; stroke-linecap: round; }
-.hero-copy { font-size: 1.25rem; line-height: 1.5; max-width: 30rem; margin-bottom: 32px; }
-.hero-phone { grid-column: 2; grid-row: 1 / 3; align-self: end; z-index: 1; margin: 0 28px -28px 0; }
+.reel-play svg { width: 12px; height: 12px; fill: #FFFFFF; }
+.reel-who {
+  position: absolute; left: 8px; right: 6px; bottom: 7px; color: #FFFFFF; font-size: 0.6875rem; font-weight: 600;
+  line-height: 1.2; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.flow { position: absolute; left: 42px; top: 168px; width: 64px; height: 58px; overflow: visible; z-index: 2; }
+.flow path { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.flow-label { display: none; }
+.mock-card {
+  position: relative; z-index: 3; margin-left: auto; width: calc(100% - 112px); max-width: 340px;
+  background: var(--surface); border-radius: 22px; overflow: hidden; box-shadow: var(--lift);
+}
+.mock-card > img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+.mc { padding: 14px 16px 16px; }
+.mc > * { margin: 0 0 10px; }
+.mc > :last-child { margin-bottom: 0; }
+.mc-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--ink-2); font-size: 0.8125rem; }
+.mc-title { font: 800 1.125rem/1.2 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -0.01em; }
+.mc-chips { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.mc-chips li { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: var(--chip); font-size: 0.8125rem; line-height: 1.3; }
+.mc-chips svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
+.mc-sum { font-size: 0.875rem; line-height: 1.45; color: var(--ink-2); }
+.mc-note { border: 1px solid var(--hairline); border-radius: 14px; padding: 9px 12px; font-size: 0.875rem; font-style: italic; }
+.mc-note span { display: block; font-style: normal; font-weight: 600; font-size: 0.75rem; margin-bottom: 2px; }
 
-.how { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 96px; align-items: center; padding-top: 140px; padding-bottom: 120px; }
-.how h2 { font-size: clamp(2.2rem, 4.8vw, 4rem); }
-.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; max-width: 36rem; }
-.steps li { counter-increment: step; display: grid; grid-template-columns: 56px 1fr; padding: 18px 0; border-top: 1px solid var(--hairline); }
-.steps li::before { content: counter(step, decimal-leading-zero); grid-row: 1 / 3; font: 800 1.125rem/1.5 "Bricolage Grotesque", system-ui, sans-serif; }
-.steps strong { font-weight: 600; }
+/* How it works */
+.how { display: grid; gap: 48px; padding-top: 56px; padding-bottom: 72px; }
+.how h2 { font-size: clamp(2.2rem, 9.2vw, 4rem); }
+.how .lede { margin-bottom: 14px; }
+.how-phone { order: 2; justify-self: center; width: min(280px, 74vw); }
+.path { list-style: none; margin: 0 0 20px; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 30px; }
+.path li {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px;
+  border-radius: 12px; background: var(--surface); border: 1px solid var(--hairline); font-weight: 600; font-size: 0.9375rem;
+}
+.path li + li::before { content: "\\2192"; position: absolute; left: -22px; color: var(--ink-2); font-weight: 400; }
+.path img { width: 22px; height: 22px; border-radius: 6px; }
+.aside { color: var(--ink-2); max-width: 34rem; }
+.steps { list-style: none; margin: 28px 0 0; padding: 0; max-width: 34rem; counter-reset: step; }
+.steps li { position: relative; counter-increment: step; padding: 0 0 22px 48px; }
+.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: -2px; width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--ink); color: var(--page);
+  font: 800 0.875rem/1 "Bricolage Grotesque", system-ui, sans-serif;
+}
+.steps li::after { content: ""; position: absolute; left: 14px; top: 34px; bottom: 2px; width: 2px; border-radius: 1px; background: var(--hairline); }
+.steps li:last-child { padding-bottom: 0; }
+.steps li:last-child::after { display: none; }
+.steps li:last-child::before { background: var(--accent); color: var(--on-accent); }
+.steps strong { display: block; font-weight: 600; }
 .steps span { color: var(--ink-2); }
 
-.cards { padding-top: 40px; padding-bottom: 112px; }
-.cards-top { display: grid; grid-template-columns: minmax(0, 1fr) 290px minmax(0, 1fr); gap: 56px; align-items: start; }
-.cards h2 { font-size: clamp(2.3rem, 4.6vw, 4rem); }
-.cards-phone { position: relative; z-index: 2; margin-bottom: -300px; }
-.find { padding-top: 12px; }
-.find-line {
-  font: italic 300 clamp(1.9rem, 3.4vw, 2.9rem)/1.02 Inter, system-ui, sans-serif;
-  text-transform: uppercase; letter-spacing: -0.035em; margin-bottom: 20px;
+/* The card, annotated */
+.cards { padding-top: 56px; padding-bottom: 72px; }
+.cards h2 { font-size: clamp(2.2rem, 9.2vw, 4.4rem); text-align: center; }
+.cards .lede { text-align: center; margin-left: auto; margin-right: auto; margin-bottom: 40px; }
+.anatomy { counter-reset: note; display: grid; gap: 36px; justify-items: center; }
+.anatomy-phone { position: relative; order: -1; width: min(280px, 72vw); }
+.notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; width: 100%; max-width: 30rem; }
+.notes li { position: relative; counter-increment: note; padding-left: 44px; }
+.notes li::before { content: counter(note); position: absolute; left: 0; top: -1px; }
+.notes li::before, .mark {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: var(--on-accent); font: 800 0.875rem/1 "Bricolage Grotesque", system-ui, sans-serif;
 }
-.queries { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.queries li { border: 1px solid var(--hairline); background: var(--surface); border-radius: 999px; padding: 7px 16px; font-size: 0.9375rem; }
-.queries li::before { content: "\\201C"; } .queries li::after { content: "\\201D"; }
-.rail { list-style: none; margin: 72px 0 0; padding: 0; display: flex; justify-content: center; gap: 20px; overflow: hidden; }
-.save { flex: 0 0 252px; border-radius: 20px; overflow: hidden; background: var(--tint); }
-.save img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-.save div { padding: 14px 16px 18px; }
-.save-title { font-weight: 600; line-height: 1.3; margin-bottom: 6px; }
-.save-meta { color: var(--ink-2); font-size: 0.8125rem; margin-bottom: 12px; }
-.tag { display: inline-block; background: var(--surface); border-radius: 999px; padding: 4px 11px; font-size: 0.75rem; font-weight: 600; }
-.save-food { --tint: var(--tint-food); }
-.save-dev { --tint: var(--tint-dev); }
-.save-fit { --tint: var(--tint-fit); }
-.rail-note { text-align: center; color: var(--ink-2); font-size: 0.8125rem; margin-top: 16px; }
-/* On wide screens the phone stands where the middle card would be. */
-@media (min-width: 961px) { .rail > :nth-child(4) { visibility: hidden; } }
+.notes strong { display: block; font-weight: 600; }
+.notes span { color: var(--ink-2); }
+.mark { position: absolute; left: -14px; margin-top: -14px; box-shadow: 0 0 0 4px var(--page); }
+.mark-r { left: auto; right: -14px; }
+.m1 { top: 45%; }
+.m2 { top: 58.5%; }
+.m3 { top: 70%; }
+.m4 { top: 76.5%; }
+.m5 { top: 88%; }
 
-.final-panel { background: var(--panel); border-radius: 32px; padding: 88px 24px; text-align: center; }
-.final h2 { font-size: clamp(2.4rem, 7.6vw, 6rem); margin-bottom: 40px; }
+/* Search demo */
+.search { display: grid; gap: 40px; padding-top: 56px; padding-bottom: 72px; }
+.search h2 { font-size: clamp(2.2rem, 9.2vw, 4rem); }
+.queries { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.queries[hidden] { display: none; }
+.queries button, .queries li {
+  min-height: 44px; padding: 11px 14px; border: 1px solid var(--hairline); border-radius: 999px;
+  background: var(--surface); color: var(--ink); font: 400 0.875rem/1.3 Inter, system-ui, sans-serif;
+}
+.queries button { cursor: pointer; transition: background-color 0.15s ease-out, border-color 0.15s ease-out; }
+.queries button:hover { border-color: var(--ink); }
+.queries button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--page); }
+.queries button::before, .queries li::before { content: "\\201C"; }
+.queries button::after, .queries li::after { content: "\\201D"; }
+.search-mock {
+  width: 100%; max-width: 440px; justify-self: center; padding: 16px; border-radius: 28px;
+  background: var(--surface); box-shadow: var(--lift);
+}
+.sfield {
+  display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 12px 14px; border-radius: 16px;
+  border: 1.5px solid var(--hairline); background: var(--chip); font-size: 1.0625rem;
+}
+.sfield svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--ink-2); stroke-width: 2; stroke-linecap: round; }
+.sfield .clear { margin-left: auto; }
+.sq { min-width: 0; overflow: hidden; white-space: nowrap; }
+.caret { flex: none; width: 2px; height: 1.25em; margin-left: -8px; background: var(--accent); visibility: hidden; }
+.typing .caret { visibility: visible; }
+.slabel { margin: 16px 4px 10px; color: var(--ink-2); font-size: 0.9375rem; font-weight: 600; }
+.hits { transition: opacity 0.15s ease-out; }
+.typing .hits { opacity: 0.3; }
+.hit { border: 1px solid var(--hairline); border-radius: 18px; overflow: hidden; }
+.hit[hidden] { display: none; }
+.hit img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.hit-body { padding: 14px 16px 16px; }
+.hit-title { margin: 0 0 10px; font: 800 1.25rem/1.2 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -0.01em; }
+.hit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 12px; color: var(--ink-2); font-size: 0.875rem; }
+.why { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.why li { padding: 5px 11px; border-radius: 999px; background: var(--chip); font-size: 0.8125rem; line-height: 1.3; }
+
+/* Stacks and the rest */
+.stacks { padding-top: 24px; padding-bottom: 24px; }
+.stacks-panel { overflow: hidden; display: grid; gap: 40px; padding: 44px 20px 0; }
+.stacks h2 { font-size: clamp(2.1rem, 8.6vw, 3.8rem); }
+/* The two phones rise from the panel's bottom edge, which cuts them off. */
+.duo { display: flex; justify-content: center; gap: 14px; height: min(calc((100vw - 72px) * 0.8), 470px); overflow: hidden; }
+.duo .phone { flex: none; align-self: flex-start; width: min(47%, 250px); box-shadow: 0 0 0 1px var(--ring); }
+.duo .duo-home { margin-top: 72px; }
+.duo .duo-stacks { margin-top: 20px; }
+
+/* Save by DM */
+.dm { display: grid; gap: 40px; padding-top: 88px; padding-bottom: 88px; }
+.dm-text > p:not(.status):not(.meta) { max-width: 34rem; }
+.dm-mock {
+  margin: 0; width: 100%; max-width: 380px; justify-self: center; display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 16px 18px; border-radius: 28px; background: var(--surface); box-shadow: var(--lift);
+}
+.dm-head { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; padding: 2px 2px 12px; border-bottom: 1px solid var(--hairline); font-weight: 600; }
+.dm-head img { width: 32px; height: 32px; border-radius: 50%; }
+.b { margin: 0; max-width: 80%; padding: 10px 14px; border-radius: 20px; font-size: 0.9375rem; line-height: 1.4; }
+.b-in { align-self: flex-start; background: var(--chip); border-bottom-left-radius: 6px; }
+.b-out { align-self: flex-end; background: var(--ink); color: var(--page); border-bottom-right-radius: 6px; }
+.b-reel { width: 156px; padding: 6px; }
+.b-reel img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 15px; }
+.b-reel span { display: block; padding: 8px 6px 3px; font-size: 0.8125rem; }
+.dm-note { align-self: flex-end; margin: -4px 6px 0; color: var(--ink-2); font-size: 0.75rem; }
+
+/* Agents (coming soon) */
+.agents { padding-top: 24px; padding-bottom: 24px; }
+.band {
+  display: grid; gap: 40px; padding: 44px 20px; border-radius: 28px; border: 1px solid var(--band-edge);
+  background: var(--band); color: var(--band-ink);
+}
+.band h2 { font-size: clamp(2.2rem, 9.2vw, 4rem); }
+.band .lede, .band .perks span { color: var(--band-ink-2); }
+.band .perks { margin-bottom: 12px; }
+.band :focus-visible { outline-color: var(--band-ink); }
+.status-soon { background: var(--accent); color: var(--on-accent); }
+.chat {
+  margin: 0; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 22px;
+  border: 1px solid var(--band-line); background: var(--band-2); font-size: 0.9375rem; line-height: 1.5;
+}
+.chat-label { margin: 0; color: var(--band-ink-2); font-size: 0.75rem; }
+.c { margin: 0; padding: 12px 14px; border-radius: 16px; }
+.c-you { align-self: flex-end; max-width: 88%; background: var(--band-ink); color: var(--band); border-bottom-right-radius: 6px; }
+.c-tool {
+  margin: 0; display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px;
+  border: 1px dashed var(--band-line); border-radius: 12px; color: var(--band-ink-2); font-size: 0.8125rem;
+}
+.c-tool code { color: var(--band-ink); font: 0.8125rem/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.c-tool span { white-space: nowrap; }
+.c-ai { padding: 0 2px; }
+.c-ai p { margin: 0; }
+.c-ai ol { margin: 10px 0 0; padding-left: 1.25rem; display: grid; gap: 8px; }
+.c-ai strong { font-weight: 600; }
+
+/* Download, Free and Pro */
+.final { padding-top: 24px; padding-bottom: 24px; }
+.final-panel { padding: 64px 20px 44px; text-align: center; }
+.final h2 { font-size: clamp(2.4rem, 11vw, 6rem); margin-bottom: 36px; }
+.plans { display: grid; gap: 12px; max-width: 760px; margin: 40px auto 0; text-align: left; }
+.plans div { padding: 18px 20px; border-radius: 20px; background: var(--surface); }
+.plans dt { margin-bottom: 4px; font: 800 1.25rem/1.2 "Bricolage Grotesque", system-ui, sans-serif; }
+.plans dd { margin: 0; color: var(--ink-2); }
+.fine { max-width: 40rem; margin: 28px auto 0; color: var(--ink-2); font-size: 0.875rem; }
+
 .bottom {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 40px;
-  padding-top: 48px; padding-bottom: 48px; color: var(--ink-2); font-size: 0.9375rem;
+  padding-top: 40px; padding-bottom: 48px; color: var(--ink-2); font-size: 0.9375rem;
 }
 .bottom .logo { color: var(--ink); }
 .bottom nav { display: flex; flex-wrap: wrap; gap: 4px 28px; }
 .bottom p { margin: 0; }
 
-@media (max-width: 960px) {
-  .top nav { display: none; }
-  .hero { grid-template-columns: minmax(0, 1fr); }
-  .hero h1 { padding-bottom: 28px; }
-  .hero-panel { grid-column: 1; padding: 36px 28px 220px; }
-  .hero-phone { grid-column: 1; grid-row: 3; justify-self: center; width: min(300px, 78vw); margin: -190px 0 0; }
-  .how { grid-template-columns: minmax(0, 1fr); gap: 48px; padding-top: 96px; padding-bottom: 88px; }
-  .how-phone { order: 2; justify-self: center; width: min(280px, 72vw); }
-  .cards-top { grid-template-columns: minmax(0, 1fr); gap: 48px; }
-  .cards-phone { justify-self: center; width: min(280px, 72vw); margin-bottom: 0; }
-  .rail { justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 24px 8px; margin-top: 48px; }
-  .save { flex-basis: 236px; scroll-snap-align: center; }
-  .final-panel { padding: 64px 20px; }
+@media (min-width: 600px) {
+  .wrap { padding-left: 24px; padding-right: 24px; }
+  .plans { grid-template-columns: 1fr 1fr; }
+  .final-panel { padding: 96px 40px 64px; }
 }
-@media (max-width: 480px) {
-  .wrap { padding-left: 16px; padding-right: 16px; }
-  .top .pill { min-height: 44px; padding: 10px 18px; }
-  .theme-toggle { width: 44px; height: 44px; }
-  .top-actions { gap: 8px; }
-  .hero-panel { border-radius: 24px; padding: 28px 20px 200px; }
-  .hero-copy { font-size: 1.125rem; }
-  .rail { padding-left: 16px; padding-right: 16px; }
+/* From tablet up the hero stage has room for the full layout: the reel on the left, the card on
+   the right, the arrow and its label between them. */
+@media (min-width: 640px) {
+  .stage { height: 560px; padding: 0; }
+  .stage-back { top: 64px; right: 0; bottom: 24px; left: 72px; border-radius: 32px; }
+  .reel { left: 4px; top: 56px; width: 168px; border-radius: 18px; }
+  .reel-play { width: 30px; height: 30px; top: 10px; right: 10px; }
+  .reel-play svg { width: 14px; height: 14px; }
+  .reel-who { font-size: 0.8125rem; left: 12px; bottom: 10px; }
+  .flow { left: 78px; top: 300px; width: 104px; height: 92px; }
+  .flow-label {
+    display: block; position: absolute; left: 0; top: 410px; z-index: 2; padding: 6px 12px; border-radius: 8px;
+    background: var(--surface); box-shadow: var(--lift); font-size: 0.8125rem; font-weight: 600;
+  }
+  .mock-card { position: absolute; right: 20px; top: 16px; width: 340px; margin: 0; }
+  .mc { padding: 16px 18px 18px; }
+  .mc-title { font-size: 1.3125rem; }
 }
+@media (min-width: 1000px) {
+  .wrap { padding-left: 24px; padding-right: 24px; }
+  .top { padding-top: 18px; padding-bottom: 18px; }
+  .top nav { display: flex; }
+  .hero { grid-template-columns: minmax(0, 1fr) 540px; align-items: center; gap: 40px; padding-top: 32px; padding-bottom: 96px; }
+  .hero h1 { font-size: clamp(2.4rem, calc((100vw - 640px) / 7.4), 5rem); }
+  .how { grid-template-columns: 300px minmax(0, 1fr); gap: 96px; align-items: center; padding-top: 64px; padding-bottom: 120px; }
+  .how-phone { order: 0; width: 100%; }
+  .cards { padding-top: 96px; padding-bottom: 120px; }
+  .anatomy { grid-template-columns: minmax(0, 1fr) 300px minmax(0, 1fr); align-items: center; gap: 64px; }
+  .anatomy-phone { order: 0; width: 100%; }
+  .notes { gap: 44px; }
+  .notes-a { text-align: right; }
+  .notes-a li { padding: 0 44px 0 0; }
+  .notes-a li::before { left: auto; right: 0; }
+  .search { grid-template-columns: minmax(0, 1fr) 440px; gap: 96px; align-items: center; padding-top: 120px; padding-bottom: 120px; }
+  .stacks-panel { grid-template-columns: minmax(0, 1fr) 520px; gap: 48px; padding: 72px 0 0 64px; }
+  .stacks-text { padding-bottom: 72px; }
+  .duo { height: 470px; align-self: end; }
+  .dm { grid-template-columns: 400px minmax(0, 1fr); gap: 96px; align-items: center; padding-top: 120px; padding-bottom: 120px; }
+  .dm-mock { order: -1; }
+  .band { grid-template-columns: minmax(0, 1fr) 460px; gap: 72px; align-items: center; padding: 80px 64px; }
+}
+
+/* Motion: the hero plays once (reel in, arrow drawn, card written), sections rise in as they
+   scroll into view where the browser supports scroll-driven animations. Nothing loops. */
+@media (prefers-reduced-motion: no-preference) {
+  .stage-back { animation: fade 0.8s var(--out) both; }
+  .reel { animation: reel-in 0.7s var(--out) 0.15s both; }
+  .flow path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 0.45s cubic-bezier(0.65, 0, 0.35, 1) 0.6s forwards; }
+  .flow path + path { animation-delay: 1s; animation-duration: 0.2s; }
+  .flow-label { animation: fade 0.4s ease-out 1.05s both; }
+  .mock-card { animation: card-in 0.8s var(--out) 0.85s both; }
+  .mc > * { animation: rise 0.5s var(--out) both; }
+  .mc > :nth-child(1) { animation-delay: 1.15s; }
+  .mc > :nth-child(2) { animation-delay: 1.25s; }
+  .mc > :nth-child(3) { animation-delay: 1.35s; }
+  .mc > :nth-child(4) { animation-delay: 1.45s; }
+  .mc > :nth-child(5) { animation-delay: 1.55s; }
+  .typing .caret { animation: blink 0.9s steps(1) infinite; }
+  .hit:not([hidden]) { animation: rise 0.4s var(--out) both; }
+  @supports (animation-timeline: view()) {
+    .reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+  }
+}
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes reel-in { from { opacity: 0; transform: translateX(-20px) rotate(-12deg); } }
+@keyframes card-in { from { opacity: 0; transform: translateY(28px) scale(0.96); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes blink { 50% { opacity: 0; } }
 `;
 
 // The landing page's light/dark switch. Loaded in <head> so a saved choice applies before the first
@@ -675,6 +1056,57 @@ const THEME_JS = `// Generated by frontend/scripts/build-public-site.js: the lan
 })();
 `;
 
+// The landing page's search demo: a query button types its query into the mock search field, then
+// shows that query's sample card. The first query types itself once when the demo scrolls into
+// view. Without scripts the buttons stay hidden and the first card shows with the queries as text.
+const LANDING_JS = `// Generated by frontend/scripts/build-public-site.js: the landing page's search demo.
+(function () {
+  var demo = document.querySelector("[data-demo]");
+  if (!demo) return;
+  var field = demo.querySelector(".sq");
+  var hits = demo.querySelectorAll(".hit");
+  var buttons = document.querySelectorAll("[data-q]");
+  var group = document.querySelector(".queries[hidden]");
+  var plain = document.querySelector(".queries-static");
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var timer = null;
+  function show(i) {
+    for (var n = 0; n < hits.length; n++) hits[n].hidden = n !== i;
+    for (var b = 0; b < buttons.length; b++) buttons[b].setAttribute("aria-pressed", String(b === i));
+  }
+  function run(i) {
+    var text = buttons[i].textContent;
+    clearInterval(timer);
+    show(i);
+    if (reduce) { field.textContent = text; return; }
+    var k = 0;
+    field.textContent = "";
+    demo.classList.add("typing");
+    timer = setInterval(function () {
+      k += 1;
+      field.textContent = text.slice(0, k);
+      if (k >= text.length) {
+        clearInterval(timer);
+        demo.classList.remove("typing");
+      }
+    }, 45);
+  }
+  for (var b = 0; b < buttons.length; b++) {
+    buttons[b].addEventListener("click", run.bind(null, b));
+  }
+  if (group) group.hidden = false;
+  if (plain) plain.hidden = true;
+  if (!reduce && "IntersectionObserver" in window) {
+    var seen = new IntersectionObserver(function (entries) {
+      if (!entries[0].isIntersecting) return;
+      seen.disconnect();
+      run(0);
+    }, { threshold: 0.6 });
+    seen.observe(demo);
+  }
+})();
+`;
+
 // Hosts that read it (Netlify, Cloudflare Pages) add these headers; elsewhere it is ignored.
 const HEADERS = `/*
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
@@ -699,6 +1131,7 @@ function buildPublicSite({ strict = false } = {}) {
     "style.css": CSS,
     "landing.css": LANDING_CSS,
     "theme.js": THEME_JS,
+    "landing.js": LANDING_JS,
     _headers: HEADERS,
   };
   fs.mkdirSync(OUT, { recursive: true });
