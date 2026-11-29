@@ -27,6 +27,7 @@ export type AuthFailure =
   | "provider_disabled" // the provider isn't switched on in Supabase
   | "rate_limited" // too many emails / attempts
   | "invalid_code" // wrong or expired 6-digit code / link
+  | "email_not_sent" // Supabase answered, but its mail server couldn't send the email (SMTP)
   | "network"
   | "failed";
 
@@ -91,6 +92,13 @@ export function failureFrom(error: AuthError | Error | null | undefined): AuthFa
   if (e.status === 429 || text.includes("rate limit") || text.includes("over_email_send")) return "rate_limited";
   if (text.includes("provider is not enabled") || text.includes("unsupported provider")) return "provider_disabled";
   if (text.includes("otp_expired") || text.includes("expired") || text.includes("invalid")) return "invalid_code";
+  // "Error sending confirmation / magic link / recovery email": Supabase is reachable, its mail
+  // server (custom SMTP) refused. supabase-js reports every 5xx as AuthRetryableFetchError, so this
+  // comes before the network check.
+  if (/sending .*e-?mail|smtp/.test(text)) return "email_not_sent";
+  // Any other answer from the server (a 5xx with a status) is the server's trouble, not the
+  // connection's; only a request that got no answer at all (status 0 or none) is "network".
+  if (e.name === "AuthRetryableFetchError" && (e.status ?? 0) >= 500) return "failed";
   if (e.name === "AuthRetryableFetchError" || text.includes("network") || text.includes("fetch")) return "network";
   return "failed";
 }

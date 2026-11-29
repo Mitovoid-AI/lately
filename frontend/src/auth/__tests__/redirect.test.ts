@@ -40,6 +40,26 @@ test("Supabase Auth errors map to what the screens say", () => {
   expect(authErrorMessage(new Error("boom"), "email")).toBe("Couldn't send the link. Try again.");
 });
 
+test("a Supabase mail failure says the email couldn't be sent, not that the connection is down (#52)", () => {
+  // What supabase-js throws for POST /auth/v1/otp → 500 {"error_code":"unexpected_failure",
+  // "msg":"Error sending confirmation email"}: every 5xx is an AuthRetryableFetchError.
+  const smtp = { name: "AuthRetryableFetchError", message: "Error sending confirmation email", status: 500 } as Error;
+  expect(failureFrom(smtp)).toBe("email_not_sent");
+  expect(failureFrom({ name: "AuthApiError", message: "Error sending magic link email", status: 500 } as Error)).toBe(
+    "email_not_sent",
+  );
+  expect(authErrorMessage(new AuthFlowError(failureFrom(smtp)), "email")).toBe(
+    "Lately couldn't send the sign-in email just now. Try again in a few minutes, or continue with Google.",
+  );
+  // Any other 5xx is the server's trouble: the general message, never "check your connection".
+  const down = { name: "AuthRetryableFetchError", message: "Internal Server Error", status: 503 } as Error;
+  expect(failureFrom(down)).toBe("failed");
+  expect(authErrorMessage(new AuthFlowError(failureFrom(down)), "email")).toBe("Couldn't send the link. Try again.");
+  // No answer at all is still a connection problem.
+  expect(failureFrom({ name: "AuthRetryableFetchError", message: "Network request failed", status: 0 } as Error)).toBe("network");
+  expect(failureFrom(new TypeError("Failed to fetch"))).toBe("network");
+});
+
 test("a Google window that never came back explains the fix in development builds only", () => {
   const closed = new AuthFlowError("cancelled", undefined, "exp://192.168.1.5:8081/--/auth-callback");
   expect(authErrorMessage(closed, "google", true)).toBe(

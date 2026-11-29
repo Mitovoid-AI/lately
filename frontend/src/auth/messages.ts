@@ -28,6 +28,8 @@ export function authErrorMessage(error: unknown, step: Step, dev: boolean = __DE
       return step === "code" ? "Too many tries. Wait a minute, then try again." : "Too many emails just now. Wait a minute, then try again.";
     case "invalid_code":
       return step === "google" ? FALLBACK.google : "That code has expired or isn't right. Try again or resend.";
+    case "email_not_sent":
+      return "Lately couldn't send the sign-in email just now. Try again in a few minutes, or continue with Google.";
     case "network":
       return "Couldn't reach the sign-in service. Check your connection.";
     default:

@@ -14,6 +14,7 @@ const MESSAGES: Record<AuthFailure, string> = {
   provider_disabled: "Google sign-in isn't available right now. Use email instead.",
   rate_limited: "Too many attempts. Wait a minute and try again.",
   invalid_code: "This sign-in link has expired or was already used. Ask for a new one.",
+  email_not_sent: "Lately couldn't send the sign-in email just now. Try again in a few minutes, or continue with Google.",
   network: "Couldn't reach the sign-in service. Check your connection.",
   failed: "That sign-in didn't work. Try again.",
 };
