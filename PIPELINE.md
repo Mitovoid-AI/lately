@@ -60,6 +60,19 @@ Offline (app door): queue locally in the app, retry when online.
 | **5 STRUCTURE** | ONE LLM call → validated JSON: `title, summary, category, tags, entities, steps, search_text, likely_queries` (5–8 user questions) |
 | **6 FINALIZE** | write shared `reel_content` (key = shortcode); batch-mark all `reels` rows with this shortcode `enriched`; per-user embedding = card + user's note; enqueue deliver job (bot reply, if any): built for the IG DM door (#48), a `deliver` job sends "Your card is ready: <title>" once per save (`reels.ready_reply_at`, migration 0019) inside Instagram's 24 h reply window |
 
+### Background jobs besides enrich
+
+- `embed`: the per-user embedding (card + own title + note).
+- `deliver`: the "Your card is ready" DM (#48).
+- `auto_stacks` (#58, migration 0021): per user, queued 30 s after a card's embedding
+  (and once by the sweep for users who had cards before), runs only while no `enrich`,
+  `embed`, `deliver` or `export` job is due or running. Themes from the cards
+  (`services/grouping.py`, shared with Curated's hero): a place, a tag, then a category
+  shared by 3+ cards becomes a stack named after it (at most 12 auto stacks); new matching
+  cards are added. No AI call. Renames stick, removed saves and deleted themes stay
+  undone (`auto_stack_blocks`), a kept stack stops filling, `preferences.auto_stacks` off
+  stops it. Embedding-based grouping (the issue's optional idea) is not built.
+
 ## 6. SEARCH
 
 Query → Postgres full-text (tsvector on `search_text`) **+** pgvector similarity

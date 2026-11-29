@@ -228,6 +228,7 @@ and `INFRASTRUCTURE.md` §5).
 | — | PATCH | `/stacks/{id}` | JWT | rename a stack | — |
 | — | POST | `/stacks/{id}/saves` | JWT | add one save (`save_id`) or several at once (`save_ids`, ≤100, all or nothing; #51) | — |
 | — | GET | `/saves/{id}/stacks` | JWT | ids of the user's stacks holding this save (#51) | — |
+| — | POST | `/stacks/{id}/keep` | JWT | turn an auto stack (#58) into a normal one that stops filling; every Stack carries `kind` (`manual`/`auto`); removing a save from an auto stack or deleting one is remembered (`auto_stack_blocks`) | — |
 | — | GET, POST | `/admin/jobs/dead`, `/admin/jobs/dead/{id}/redrive` | X-Admin-Key | list dead jobs, re-queue one | — |
 | — | GET | `/healthz` | none | liveness for Fly/Cloud Run probes | — |
 

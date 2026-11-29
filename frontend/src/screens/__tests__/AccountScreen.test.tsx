@@ -209,8 +209,18 @@ test("settings that aren't built yet (weekly digest, offline reading) aren't lis
   expect(screen.queryByText("Notifications and offline")).toBeNull();
   expect(screen.queryByText("Weekly digest")).toBeNull();
   expect(screen.queryByText("Offline reading")).toBeNull();
-  // The one switch is Vibration, which works (it is kept on the phone).
-  expect(screen.getAllByRole("switch").map((s) => s.props.accessibilityLabel)).toEqual(["Vibration"]);
+  // The switches are Vibration (kept on the phone) and Auto stacks (an account preference); both work.
+  expect(screen.getAllByRole("switch").map((s) => s.props.accessibilityLabel)).toEqual(["Vibration", "Auto stacks"]);
+});
+
+test("the Auto stacks switch turns Lately's own stacks off and on (#58)", async () => {
+  const { updatePreferences } = await open();
+  const toggle = await screen.findByRole("switch", { name: "Auto stacks" });
+  await waitFor(() => expect(toggle).toBeEnabled());
+  expect(toggle.props.value).toBe(true);
+  await fireEvent(toggle, "valueChange", false);
+  await waitFor(() => expect(updatePreferences).toHaveBeenCalledWith({ auto_stacks: false }));
+  expect((await screen.findByRole("switch", { name: "Auto stacks" })).props.value).toBe(false);
 });
 
 test("sign out and back", async () => {

@@ -432,6 +432,25 @@ export function AccountScreen() {
                   ios_backgroundColor={colors.control}
                 />
               </View>
+
+              {/* An account preference (synced, unlike the two above): Lately's own stacks (#58). */}
+              <View className="mt-6 flex-row items-center">
+                <View className="mr-3 flex-1">
+                  <Text className="font-sans-semibold text-body text-ink">Auto stacks</Text>
+                  <Text className="font-sans text-meta text-ink-2">
+                    Lately groups saves that share a place or topic into stacks, and files new ones there
+                  </Text>
+                </View>
+                <Switch
+                  accessibilityLabel="Auto stacks"
+                  value={prefs.auto_stacks}
+                  disabled={!prefsLoaded}
+                  onValueChange={(on) => update({ auto_stacks: on })}
+                  trackColor={{ false: colors.control, true: colors.accent }}
+                  thumbColor={prefs.auto_stacks ? colors.onAccent : colors.card}
+                  ios_backgroundColor={colors.control}
+                />
+              </View>
             </SettingsSection>
           </Reveal>
 

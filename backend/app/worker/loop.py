@@ -217,6 +217,23 @@ async def _acquire_or_stop(slots: asyncio.Semaphore, stop: asyncio.Event) -> boo
     return True
 
 
+# Users with enough cards for an auto stack (#58) that never had a run, and have auto
+# stacks on: queue their first one (a few per sweep). Later runs follow new cards.
+_FIRST_AUTO_STACKS = f"""
+insert into public.jobs (kind, payload, stage)
+select 'auto_stacks', jsonb_build_object('user_id', p.id::text), 'auto_stacks'
+from public.profiles p
+where p.auto_stacks_at is null
+  and coalesce((select pr.auto_stacks from public.preferences pr
+                where pr.auth_user_id = p.id), true)
+  and (select count(*) from public.reels r
+       where r.auth_user_id = p.id and r.status = 'enriched') >= {stages.AUTO_MIN_SAVES}
+  and not exists (select 1 from public.jobs j
+                  where j.kind = 'auto_stacks' and j.payload->>'user_id' = p.id::text)
+limit 20
+"""
+
+
 async def requeue_missing_embeddings(db: asyncpg.Pool) -> int:
     """Embed jobs for enriched saves left without an embedding (see REEMBED_*)."""
     status = await db.execute(_REEMBED, REEMBED_AFTER, REEMBED_COOLDOWN, REEMBED_PER_SWEEP)
@@ -233,6 +250,9 @@ async def _sweep(db: asyncpg.Pool, stale: timedelta) -> None:
     # (oldest first, starred before them, up to the free limit) or all of them on Pro.
     if promoted := await db.fetchval("select public.promote_all_waiting()"):
         log.info("made %d waiting saves into cards", promoted)
+    # Auto stacks (#58) for users who had cards before the feature: their first run.
+    if started := int((await db.execute(_FIRST_AUTO_STACKS)).rsplit(" ", 1)[-1]):
+        log.info("queued a first auto stacks run for %d users", started)
 
 
 async def _release_held(db: asyncpg.Pool, worker_id: str) -> int:

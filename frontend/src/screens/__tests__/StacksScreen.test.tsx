@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { ApiError } from "../../api/contract";
 import { NOW } from "../../test/fixtures";
 import { demoApi, renderWithProviders } from "../../test/render";
-import { StackDetailScreen } from "../StackDetailScreen";
+import { AUTO_NOTE, StackDetailScreen } from "../StackDetailScreen";
 import { StacksScreen } from "../StacksScreen";
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn(), back: jest.fn(), canGoBack: () => true };
@@ -257,4 +257,29 @@ test("a failed stack load shows an error with retry", async () => {
   await renderWithProviders(<StackDetailScreen />, { api });
   expect(await screen.findByText("Couldn't load this stack")).toBeTruthy();
   expect(screen.getByText("Try again")).toBeTruthy();
+});
+
+test("an auto stack carries an Auto badge, says what Lately does with it, and can be kept (#58)", async () => {
+  const api = demoApi();
+  const keep = jest.spyOn(api, "keepStack");
+  await renderWithProviders(<StacksScreen />, { api });
+  expect(await screen.findByLabelText(/^Dev tools, made by Lately, /)).toBeTruthy();
+  expect(screen.getAllByText("Auto")).toHaveLength(1);
+
+  mockParams = { id: "st-dev" };
+  await renderWithProviders(<StackDetailScreen />, { api });
+  expect(await screen.findByText(AUTO_NOTE)).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText("More"));
+  await fireEvent.press(screen.getByText("Keep as a normal stack"));
+  expect(keep).toHaveBeenCalledWith("st-dev");
+  expect(await screen.findByText("Kept. Lately won't add to it anymore.")).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText(AUTO_NOTE)).toBeNull());
+});
+
+test("a normal stack offers no Keep", async () => {
+  mockParams = { id: "st-cafes" };
+  await renderWithProviders(<StackDetailScreen />);
+  await screen.findByText("Hole-in-the-wall momo spot in Jackson Heights");
+  await fireEvent.press(screen.getByLabelText("More"));
+  expect(screen.queryByText("Keep as a normal stack")).toBeNull();
 });

@@ -213,6 +213,7 @@ test("every contract call hits its path and method", async () => {
     ["unlinkInstagram", (a) => a.unlinkInstagram(), "DELETE", "/me/instagram", undefined, { status: 204 }],
     ["getStack", (a) => a.getStack("st1"), "GET", "/stacks/st1", undefined, { status: 200, body: { id: "st1", name: "x", saves: [] } }],
     ["addToStack", (a) => a.addToStack("st1", "r1"), "POST", "/stacks/st1/saves", { save_id: "r1" }, { status: 204 }],
+    ["keepStack", (a) => a.keepStack("st 1"), "POST", "/stacks/st%201/keep", undefined, { status: 200, body: { id: "st 1", name: "Goa", kind: "manual" } }],
     ["addManyToStack", (a) => a.addManyToStack("st1", ["r1", "r2"]), "POST", "/stacks/st1/saves", { save_ids: ["r1", "r2"] }, { status: 204 }],
     ["stacksWithSave", (a) => a.stacksWithSave("r 1"), "GET", "/saves/r%201/stacks", undefined, { status: 200, body: ["st1"] }],
     ["removeFromStack", (a) => a.removeFromStack("st1", "r1"), "DELETE", "/stacks/st1/saves/r1", undefined, { status: 204 }],
@@ -252,7 +253,7 @@ test("search maps {save, why, matched_by} items to hits", async () => {
 test("stacks fill missing fields and drop unknown categories", async () => {
   const f = fakeFetch({ status: 200, body: [{ id: "st1", name: "Trip", category: "Travel", updated_at: "2026-10-04T00:00:00Z" }] });
   const [st] = await setup(f).api.listStacks();
-  expect(st).toEqual({ id: "st1", name: "Trip", category: null, save_count: 0, updated_at: "2026-10-04T00:00:00Z", cover_urls: [] });
+  expect(st).toEqual({ id: "st1", name: "Trip", category: null, kind: "manual", save_count: 0, updated_at: "2026-10-04T00:00:00Z", cover_urls: [] });
 });
 
 test("curated saves go through toSave", async () => {

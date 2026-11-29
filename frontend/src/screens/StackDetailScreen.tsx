@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError, type Save, type StackDetail } from "../api/contract";
 import { useApi } from "../api/index";
 import { AddSavesSheet } from "../components/AddSavesSheet";
+import { AutoBadge } from "../components/AutoBadge";
 import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ErrorState } from "../components/ErrorState";
@@ -29,6 +30,9 @@ import { goBack } from "../lib/navigation";
 import { DURATION } from "../theme/motion";
 import { useTheme } from "../theme/ThemeProvider";
 import { savesCount } from "./StacksScreen";
+
+/** Under an auto stack's name (#58): what Lately does with it and how to stop it. */
+export const AUTO_NOTE = "Lately made this from your cards and adds new ones that fit. Keep it to stop that.";
 
 // The menu turning into the rename form: the form dissolves in while the sheet eases to fit.
 const MODE_IN = FadeIn.duration(DURATION.state);
@@ -83,6 +87,20 @@ export function StackDetailScreen() {
     },
     [api, id, queryClient, toast],
   );
+
+  async function keepStack() {
+    try {
+      const kept = await api.keepStack(id);
+      haptic.success();
+      queryClient.setQueryData<StackDetail>(["stack", id], (old) => (old ? { ...old, kind: kept.kind } : old));
+      queryClient.invalidateQueries({ queryKey: ["stacks"] });
+      setMenuOpen(false);
+      toast.show("Kept. Lately won't add to it anymore.");
+    } catch {
+      haptic.error();
+      toast.show("Couldn't keep it. Try again.");
+    }
+  }
 
   async function deleteStack() {
     if (deleting) return;
@@ -190,10 +208,14 @@ export function StackDetailScreen() {
           ListHeaderComponent={
             <Reveal style={{ width: "100%", maxWidth: GRID_MAX_WIDTH, alignSelf: "center" }}>
               <View className="px-4 pt-5">
+                {data.kind === "auto" ? <AutoBadge className="mb-2" /> : null}
                 <Text accessibilityRole="header" className="font-display text-display-lg text-ink">
                   {data.name}
                 </Text>
                 <Text className="mt-1 font-sans text-meta text-ink-2">{savesCount(data.save_count)}</Text>
+                {data.kind === "auto" ? (
+                  <Text className="mt-2 font-sans text-meta text-ink-2">{AUTO_NOTE}</Text>
+                ) : null}
               </View>
             </Reveal>
           }
@@ -237,6 +259,18 @@ export function StackDetailScreen() {
           </Animated.View>
         ) : (
           <View className="pb-2">
+            {data?.kind === "auto" ? (
+              <PressableScale
+                accessibilityRole="button"
+                onPress={keepStack}
+                scaleTo={1}
+                highlightColor={colors.raised}
+                className="-mx-2 min-h-12 flex-row items-center rounded-xl px-2 py-2"
+              >
+                <Icon name="check-circle-outline" size={22} color={colors.ink} />
+                <Text className="ml-3 font-sans-medium text-body text-ink">Keep as a normal stack</Text>
+              </PressableScale>
+            ) : null}
             <PressableScale
               accessibilityRole="button"
               onPress={() => setRenaming(true)}
@@ -277,7 +311,11 @@ export function StackDetailScreen() {
       <ConfirmDialog
         visible={confirmOpen}
         title={`Delete “${data?.name ?? "this stack"}”?`}
-        message="The stack goes away; the saves in it stay."
+        message={
+          data?.kind === "auto"
+            ? "The stack goes away and Lately won't make it again; the saves in it stay."
+            : "The stack goes away; the saves in it stay."
+        }
         confirmLabel="Delete"
         busy={deleting}
         onConfirm={deleteStack}

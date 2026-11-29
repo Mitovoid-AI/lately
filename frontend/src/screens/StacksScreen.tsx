@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { Stack } from "../api/contract";
 import { useApi } from "../api/index";
+import { AutoBadge } from "../components/AutoBadge";
 import { CategoryDot } from "../components/CategoryDot";
 import { ErrorState } from "../components/ErrorState";
 import { Header } from "../components/Header";
@@ -59,12 +60,13 @@ export function StacksScreen() {
         <Reveal index={index} enabled={entrance}>
           <PressableScale
             accessibilityRole="button"
-            accessibilityLabel={`${item.name}, ${meta}`}
+            accessibilityLabel={`${item.name}, ${item.kind === "auto" ? "made by Lately, " : ""}${meta}`}
             onPress={() => router.push(`/stack/${item.id}`)}
             containerStyle={{ width: itemWidth }}
           >
             <StackCollage covers={item.cover_urls} radius={COVER_RADIUS} />
-            <Text numberOfLines={2} className="mt-2 font-sans-semibold text-body text-ink">
+            {item.kind === "auto" ? <AutoBadge className="mt-2" /> : null}
+            <Text numberOfLines={2} className={`${item.kind === "auto" ? "mt-1" : "mt-2"} font-sans-semibold text-body text-ink`}>
               {item.name}
             </Text>
             <View className="mt-0.5 flex-row items-start">

@@ -63,6 +63,8 @@ export interface DemoStack {
   id: string;
   name: string;
   category: Category | null;
+  /** An auto stack Lately made from a theme on the cards (#58). */
+  kind?: "manual" | "auto";
   save_ids: string[];
   updated_at: string;
 }
@@ -354,7 +356,7 @@ export function buildDemoSeed(now: number): DemoSeed {
     { id: "st-jobs", name: "Job hunt", category: "Career & Jobs", save_ids: ["s-visa", "s-github"], updated_at: ago(3 * DAY) },
     { id: "st-manali", name: "Pacific Northwest trip", category: "Food & Places", save_ids: ["s-manali", "s-forest", "s-pending"], updated_at: ago(7 * DAY) },
     { id: "st-mobility", name: "Mobility routine", category: "Fitness", save_ids: ["s-yoga", "s-partial"], updated_at: ago(4 * DAY) },
-    { id: "st-dev", name: "Dev tools", category: "Dev & Tools", save_ids: ["s-github", "s-ide"], updated_at: ago(2 * DAY) },
+    { id: "st-dev", name: "Dev tools", category: "Dev & Tools", kind: "auto", save_ids: ["s-github", "s-ide"], updated_at: ago(2 * DAY) },
     { id: "st-outfits", name: "Outfit ideas", category: "Style & Vibes", save_ids: ["s-linen"], updated_at: ago(5 * DAY) },
   ];
 

@@ -185,6 +185,7 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
       id: st.id,
       name: st.name,
       category: st.category,
+      kind: st.kind ?? "manual",
       save_count: members.length,
       updated_at: st.updated_at,
       cover_urls: members
@@ -431,6 +432,13 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
       const st = findStack(stackId);
       st.save_ids = st.save_ids.filter((x) => x !== saveId);
       st.updated_at = new Date(now()).toISOString();
+    },
+
+    async keepStack(id) {
+      await wait();
+      const st = findStack(id);
+      st.kind = "manual";
+      return stackView(st);
     },
 
     async deleteStack(id) {

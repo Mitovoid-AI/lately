@@ -102,6 +102,7 @@ function toStack(raw: Raw): Stack {
     id: String(raw.id),
     name: String(raw.name ?? ""),
     category: categoryOf(raw.category),
+    kind: raw.kind === "auto" ? "auto" : "manual",
     save_count: typeof raw.save_count === "number" ? raw.save_count : 0,
     updated_at: String(raw.updated_at ?? raw.created_at ?? new Date(0).toISOString()),
     cover_urls: Array.isArray(raw.cover_urls) ? (raw.cover_urls as unknown[]).filter((u): u is string => typeof u === "string") : [],
@@ -310,6 +311,7 @@ export function createHttpApi(o: {
       ((await request<unknown>("GET", `/saves/${seg(saveId)}/stacks`)) as unknown[] | undefined)?.map(String) ?? [],
     removeFromStack: (stackId, saveId) => call("DELETE", `/stacks/${seg(stackId)}/saves/${seg(saveId)}`),
     deleteStack: (id) => call("DELETE", `/stacks/${seg(id)}`),
+    keepStack: async (id) => toStack(await request("POST", `/stacks/${seg(id)}/keep`)),
     getCurated: async () => toCurated((await request<Raw>("GET", "/curated")) ?? {}),
     requestExport: async () => {
       await call("POST", "/me/export");

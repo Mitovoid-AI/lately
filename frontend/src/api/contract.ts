@@ -141,6 +141,8 @@ export interface Preferences {
   theme: "light" | "dark" | "system";
   push_digests: boolean;
   offline_reading: boolean;
+  /** Lately builds stacks from the themes on the person's cards and files new cards into them. */
+  auto_stacks: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -149,12 +151,15 @@ export const DEFAULT_PREFERENCES: Preferences = {
   theme: "light",
   push_digests: true,
   offline_reading: true,
+  auto_stacks: true,
 };
 
 export interface Stack {
   id: string;
   name: string;
   category: Category | null;
+  /** auto: Lately made it from a theme on the cards and adds new matching cards; absent from older servers. */
+  kind?: "manual" | "auto";
   save_count: number;
   updated_at: string;
   cover_urls: string[];
@@ -288,6 +293,8 @@ export interface LatelyApi {
   removeFromStack(stackId: string, saveId: string): Promise<void>;
   /** DELETE /stacks/{id} → 204 (its saves stay saved) */
   deleteStack(id: string): Promise<void>;
+  /** POST /stacks/{id}/keep: an auto stack becomes a normal one that stops filling by itself */
+  keepStack(id: string): Promise<Stack>;
   /** GET /curated */
   getCurated(): Promise<CuratedFeed>;
   /** POST /me/export → 202: start building a JSON export of the account */
@@ -347,6 +354,7 @@ const ENDPOINT_SET: Record<Endpoint, true> = {
   stacksWithSave: true,
   removeFromStack: true,
   deleteStack: true,
+  keepStack: true,
   getCurated: true,
   requestExport: true,
   downloadExport: true,

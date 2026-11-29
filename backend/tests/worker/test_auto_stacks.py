@@ -155,3 +155,24 @@ async def test_it_waits_while_a_save_is_being_made(db, make_user):
                      "('enrich', '{}'::jsonb, 'resolve')")
     with pytest.raises(stages.Reschedule):
         await stages.auto_stacks(db, {"payload": {"user_id": str(uid)}})
+
+
+async def test_the_sweep_starts_a_first_run_for_users_with_cards(db, make_user):
+    from datetime import timedelta
+
+    from app.worker import loop
+
+    ready, few, off = await make_user(), await make_user(), await make_user()
+    for i in range(3):
+        await _card(db, ready, f"SR{i}", ["pasta"])
+        await _card(db, off, f"SO{i}", ["pasta"])
+    await _card(db, few, "SF0", ["pasta"])
+    await db.execute("insert into public.preferences (auth_user_id, auto_stacks) values ($1, false)",
+                     off)
+    await db.execute("delete from public.jobs")
+    await loop._sweep(db, timedelta(minutes=10))
+    users = [r["u"] for r in await db.fetch(
+        "select payload->>'user_id' as u from public.jobs where kind = 'auto_stacks'")]
+    assert users == [str(ready)]
+    await loop._sweep(db, timedelta(minutes=10))  # already queued: not twice
+    assert await db.fetchval("select count(*) from public.jobs where kind = 'auto_stacks'") == 1
