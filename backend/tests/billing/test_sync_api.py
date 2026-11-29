@@ -125,11 +125,14 @@ async def test_sync_with_the_key_lifts_the_save_cap(
     url = "https://www.instagram.com/reel/{}/"
     assert (await client.post("/saves", json={"text": url.format("S1")}, headers=h)
             ).status_code == 201
-    assert (await client.post("/saves", json={"text": url.format("S2")}, headers=h)
-            ).status_code == 429
+    waited = await client.post("/saves", json={"text": url.format("S2")}, headers=h)
+    assert waited.status_code == 201 and waited.json()["status"] == "waiting"  # #56
     rc.grant(uid, days(365))
     assert (await client.post("/billing/sync", headers=h)).json()["plan"] == "pro"
-    assert (await client.post("/saves", json={"text": url.format("S2")}, headers=h)
+    # The sync made the waiting save a card (#56), and new saves aren't capped.
+    again = await client.post("/saves", json={"text": url.format("S2")}, headers=h)
+    assert again.status_code == 200 and again.json()["status"] == "pending"
+    assert (await client.post("/saves", json={"text": url.format("S3")}, headers=h)
             ).status_code == 201
 
 

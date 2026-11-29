@@ -55,10 +55,11 @@ async def test_me_agrees_with_the_save_cap(client, make_user, jwt_for, set_plan)
     await set_plan(uid, "pro", days(-2), limit=1)  # lapsed: free again, cap of 1
     assert (await client.post("/saves", json={"text": reel_url("M1")}, headers=h)
             ).status_code == 201
-    assert (await client.post("/saves", json={"text": reel_url("M2")}, headers=h)
-            ).status_code == 429
+    second = await client.post("/saves", json={"text": reel_url("M2")}, headers=h)
+    assert second.status_code == 201 and second.json()["status"] == "waiting"  # #56
     me = (await client.get("/me", headers=h)).json()
     assert me["plan"] == "free" and me["saves_this_month"] == me["saves_limit"] == 1
+    assert me["waiting_count"] == 1
 
 
 async def test_the_export_carries_the_effective_plan(client, db, make_user, jwt_for, set_plan):
