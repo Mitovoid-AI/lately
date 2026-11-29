@@ -58,13 +58,14 @@ test("while the Instagram check runs, a named spinner shows instead of the tabs"
 test("a connected account (or one the check let through) gets the tabs and no redirect", async () => {
   await render(<TabsLayout />);
   expect(mockRedirects).toEqual([]);
-  expect(mockScreens.map((s) => s.name)).toEqual(["index", "search", "save", "stacks"]);
+  expect(mockScreens.map((s) => s.name)).toEqual(["index", "watch", "search", "save", "stacks"]);
 });
 
-test("the bar is Home, Search, Save, Stacks, in that order", async () => {
+test("the bar is Home, Watch, Search, Save, Stacks, in that order (Watch right after Home, #57)", async () => {
   await render(<TabsLayout />);
   expect(mockScreens.map((s) => [s.name, s.options?.title])).toEqual([
     ["index", "Home"],
+    ["watch", "Watch"],
     ["search", "Search"],
     ["save", "Save"],
     ["stacks", "Stacks"],

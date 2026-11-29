@@ -17,6 +17,16 @@ jest.mock("expo-notifications", () => ({
   scheduleNotificationAsync: jest.fn(async () => "id"),
 }));
 
+// The Watch tab's player: no native WebView in Jest. A plain view stands in, carrying its props
+// (source, handlers) so tests can see which page has a player and make it fail.
+jest.mock("react-native-webview", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { createElement } = require("react") as typeof import("react");
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { View } = require("react-native") as typeof import("react-native");
+  return { WebView: (props: Record<string, unknown>) => createElement(View, props) };
+});
+
 // Tests run with reduced motion: looping animations (skeleton pulse) stay still.
 jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
 

@@ -79,6 +79,7 @@ const GLYPHS = {
   "photo-camera": "camera",
   place: "location-outline",
   "play-arrow": "play",
+  "play-circle": "play-circle",
   "play-circle-outline": "play-circle-outline",
   "privacy-tip": "shield-checkmark-outline",
   "radio-button-unchecked": "ellipse-outline",

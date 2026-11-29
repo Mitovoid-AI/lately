@@ -69,7 +69,8 @@ that go to FastAPI in live mode (all of them).
 ## Layout
 
 ```
-src/app/         routes (expo-router): (auth), (tabs), reel/[id], stack/[id], search, account, save-sheet
+src/app/         routes (expo-router): (auth), (tabs) = Home · Watch · Search · Save · Stacks,
+                 reel/[id], stack/[id], waiting, account, save-sheet
 src/screens/     one file per screen
 src/components/  ReelCard, Sheet, Chip, Button, TabBar, … (+ detail/, settings/)
 src/api/         contract, demo implementation + data, HTTP client, demo/live routing

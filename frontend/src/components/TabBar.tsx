@@ -19,10 +19,11 @@ import { PressableScale } from "./motion/PressableScale";
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 
-// Home, Search, Save, Stacks. The active place swaps to its filled twin and takes the accent
-// ink; the marker above it slides along.
+// Home, Watch, Search, Save, Stacks. The active place swaps to its filled twin and takes the
+// accent ink; the marker above it slides along.
 const ICONS: Record<string, { name: IconName; active?: IconName }> = {
   index: { name: "home", active: "home-filled" },
+  watch: { name: "play-circle-outline", active: "play-circle" },
   search: { name: "search", active: "search-filled" },
   save: { name: "add" },
   stacks: { name: "folder-special", active: "folder-special-filled" },

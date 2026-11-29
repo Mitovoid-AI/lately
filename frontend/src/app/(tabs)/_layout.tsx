@@ -5,7 +5,7 @@ import { useInstagramGate } from "../../components/settings/useInstagramGate";
 import { TabBar } from "../../components/TabBar";
 import { useTheme } from "../../theme/ThemeProvider";
 
-/** Home, Search, Save, Stacks: the order here is the order of the bar. */
+/** Home, Watch, Search, Save, Stacks: the order here is the order of the bar. */
 export default function TabsLayout() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -22,6 +22,8 @@ export default function TabsLayout() {
   return (
     <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tabs.Screen name="index" options={{ title: "Home" }} />
+      {/* Your saves full screen, played in Instagram's own player (#57). */}
+      <Tabs.Screen name="watch" options={{ title: "Watch" }} />
       <Tabs.Screen name="search" options={{ title: "Search" }} />
       <Tabs.Screen
         name="save"

@@ -55,6 +55,7 @@ export const PACKAGES: PackageLicense[] = [
   {"name":"react-native-screens","version":"4.26.2","license":"MIT","url":"https://github.com/software-mansion/react-native-screens#readme"},
   {"name":"react-native-url-polyfill","version":"4.0.0","license":"MIT","url":"https://github.com/charpeni/react-native-url-polyfill"},
   {"name":"react-native-web","version":"0.21.3","license":"MIT","url":"https://github.com/necolas/react-native-web"},
+  {"name":"react-native-webview","version":"13.16.1","license":"MIT","url":"https://github.com/react-native-webview/react-native-webview#readme"},
   {"name":"react-native-worklets","version":"0.10.1","license":"MIT","url":"https://docs.swmansion.com/react-native-worklets"},
 ];
 

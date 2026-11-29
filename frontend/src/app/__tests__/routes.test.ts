@@ -23,8 +23,8 @@ test("Curated is a stack screen: /curated at the top level, not in (tabs)", () =
   expect(has("(tabs)/curated.tsx")).toBe(false);
 });
 
-test("the tab files are exactly Home, Search, Save, Stacks", () => {
-  for (const file of ["index", "search", "save", "stacks"]) expect(has(`(tabs)/${file}.tsx`)).toBe(true);
+test("the tab files are exactly Home, Watch, Search, Save, Stacks", () => {
+  for (const file of ["index", "watch", "search", "save", "stacks"]) expect(has(`(tabs)/${file}.tsx`)).toBe(true);
 });
 
 test("Help, Open-source licenses and the Instagram connection are signed-in stack screens", () => {
