@@ -213,14 +213,15 @@ async def test_sweep_requeues_embeds_for_enriched_saves_without_one(db, make_use
     # No embedder configured: the sweep leaves them alone.
     offline_enrichment.embedder = None
     await loop._sweep(db, timedelta(minutes=10))
-    assert await db.fetchval("select count(*) from public.jobs") == 1
+    # (The sweep also queues this user's first auto stacks run, #58: not an embed job.)
+    assert await db.fetchval("select count(*) from public.jobs where kind = 'embed'") == 1
 
     offline_enrichment.embedder = object()
     await loop._sweep(db, timedelta(minutes=10))
     queued = {r["reel_id"] for r in await db.fetch(
         "select payload->>'reel_id' as reel_id from public.jobs where kind = 'embed'")}
     assert queued == {str(ids["old"]), str(ids["cooled"]), str(ids["queued"])}
-    assert await db.fetchval("select count(*) from public.jobs") == 3
+    assert await db.fetchval("select count(*) from public.jobs where kind = 'embed'") == 3
     assert await loop.requeue_missing_embeddings(db) == 0  # nothing twice
 
 
