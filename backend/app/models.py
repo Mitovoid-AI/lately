@@ -162,6 +162,7 @@ class PreferencesOut(BaseModel):
     theme: Theme = "light"
     push_digests: bool = True
     offline_reading: bool = True
+    auto_stacks: bool = True  # Lately builds stacks from the cards' themes (#58)
 
 
 class PreferencesPatch(BaseModel):
@@ -174,6 +175,7 @@ class PreferencesPatch(BaseModel):
     theme: Theme | None = None
     push_digests: StrictBool | None = None
     offline_reading: StrictBool | None = None
+    auto_stacks: StrictBool | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -219,6 +221,8 @@ class StackOut(BaseModel):
     id: UUID
     name: str
     category: str | None
+    # auto: built and filled by Lately from the cards' themes (#58); manual: made by the user
+    kind: Literal["manual", "auto"] = "manual"
     save_count: int
     updated_at: datetime
     cover_urls: list[str]

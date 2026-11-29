@@ -27,7 +27,7 @@ from ..services.saves_view import (
 router = APIRouter(prefix="/stacks", tags=["stacks"])
 
 _STACKS_SQL = f"""
-select s.id, s.name, s.updated_at,
+select s.id, s.name, s.updated_at, s.kind,
   (select count(*) from public.stack_saves ss where ss.stack_id = s.id) as save_count,
   (select {EFFECTIVE_CATEGORY}
      from public.stack_saves ss
@@ -57,7 +57,7 @@ def _not_found(what: str = "Stack") -> HTTPException:
 
 def _to_stack(row: asyncpg.Record) -> StackOut:
     return StackOut(
-        id=row["id"], name=row["name"], category=row["category"],
+        id=row["id"], name=row["name"], category=row["category"], kind=row["kind"],
         save_count=row["save_count"], updated_at=row["updated_at"],
         cover_urls=[u for u in (thumbnail_url(p) for p in row["covers"]) if u])
 
@@ -151,21 +151,50 @@ async def add_to_stack(stack_id: uuid.UUID, body: StackAdd, user: CurrentUser) -
 @router.delete("/{stack_id}/saves/{save_id}", status_code=204)
 async def remove_from_stack(stack_id: uuid.UUID, save_id: uuid.UUID,
                             user: CurrentUser) -> Response:
-    """Idempotent: removing a save that is not in the stack is still a 204."""
+    """Idempotent: removing a save that is not in the stack is still a 204. Removed
+    from an auto stack (#58), the save is never added back to it."""
+    uid = uuid.UUID(user.id)
     async with pool().acquire() as con, con.transaction():
-        await _own_stack(con, uuid.UUID(user.id), stack_id)
-        await con.execute(
-            "delete from public.stack_saves where stack_id = $1 and reel_id = $2",
+        await _own_stack(con, uid, stack_id)
+        removed = await con.fetchval(
+            "delete from public.stack_saves where stack_id = $1 and reel_id = $2 returning 1",
             stack_id, save_id)
+        if removed:
+            await con.execute(
+                """insert into public.auto_stack_blocks (auth_user_id, auto_key, reel_id)
+                   select $2, s.auto_key, $3 from public.stacks s
+                   where s.id = $1 and s.kind = 'auto'
+                   on conflict do nothing""", stack_id, uid, save_id)
     return Response(status_code=204)
 
 
 @router.delete("/{stack_id}", status_code=204)
 async def delete_stack(stack_id: uuid.UUID, user: CurrentUser) -> Response:
-    """Deletes the stack only; its saves stay in the library."""
-    deleted = await pool().fetchval(
-        "delete from public.stacks where id = $1 and auth_user_id = $2 returning id",
-        stack_id, uuid.UUID(user.id))
-    if deleted is None:
-        raise _not_found()
+    """Deletes the stack only; its saves stay in the library. An auto stack's theme
+    (#58), also of one that was kept, is never created again."""
+    uid = uuid.UUID(user.id)
+    async with pool().acquire() as con, con.transaction():
+        key = await con.fetchrow(
+            "delete from public.stacks where id = $1 and auth_user_id = $2 returning auto_key",
+            stack_id, uid)
+        if key is None:
+            raise _not_found()
+        if key["auto_key"] is not None:
+            await con.execute(
+                "insert into public.auto_stack_blocks (auth_user_id, auto_key) values ($1, $2) "
+                "on conflict do nothing", uid, key["auto_key"])
     return Response(status_code=204)
+
+
+@router.post("/{stack_id}/keep", response_model=StackOut)
+async def keep_stack(stack_id: uuid.UUID, user: CurrentUser) -> StackOut:
+    """Turn an auto stack (#58) into a normal one: it keeps its saves and name and stops
+    filling by itself. A stack that is already normal is returned as it is."""
+    uid = uuid.UUID(user.id)
+    db = pool()
+    if await db.fetchval(
+            "update public.stacks set kind = 'manual' where id = $1 and auth_user_id = $2 "
+            "returning id", stack_id, uid) is None:
+        raise _not_found()
+    (stack,) = await _stacks(db, uid, stack_id)
+    return stack

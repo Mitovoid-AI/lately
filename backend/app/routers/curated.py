@@ -28,6 +28,7 @@ from fastapi import APIRouter
 
 from ..deps import ClientTimezone, CurrentUser, pool
 from ..models import CuratedFeed, CuratedHero, CuratedSection
+from ..services import grouping
 from ..services.saves_view import SAVE_COLUMNS, SAVE_FROM, SaveOut, to_save
 
 router = APIRouter(prefix="/curated", tags=["curated"])
@@ -47,24 +48,11 @@ def date_label(now: datetime) -> str:
 
 def _pick_cluster(items: Sequence[tuple[SaveOut, list[str]]]
                   ) -> tuple[str, str, list[SaveOut]] | None:
-    """(kind, key, saves) of the biggest tag (2+) or category cluster."""
-    def best(groups: dict[str, list[SaveOut]], min_size: int) -> tuple[str, list[SaveOut]] | None:
-        ranked = sorted(
-            ((k, v) for k, v in groups.items() if len(v) >= min_size),
-            # saves are newest first, so v[0] is the cluster's newest save
-            key=lambda kv: (-len(kv[1]), -kv[1][0].created_at.timestamp(), kv[0]))
-        return ranked[0] if ranked else None
-
-    by_tag: dict[str, list[SaveOut]] = {}
-    by_cat: dict[str, list[SaveOut]] = {}
-    for save, tags in items:
-        for tag in dict.fromkeys(t.strip().lower() for t in tags if t and t.strip()):
-            by_tag.setdefault(tag, []).append(save)
-        if save.category:
-            by_cat.setdefault(save.category, []).append(save)
-    if tag_hit := best(by_tag, 2):
+    """(kind, key, saves) of the biggest tag (2+) or category cluster (services/grouping,
+    shared with auto stacks)."""
+    if tag_hit := grouping.biggest(grouping.by_tag(items), 2):
         return "tag", tag_hit[0], tag_hit[1]
-    if cat_hit := best(by_cat, 1):
+    if cat_hit := grouping.biggest(grouping.by_category(s for s, _ in items), 1):
         return "category", cat_hit[0], cat_hit[1]
     return None
 

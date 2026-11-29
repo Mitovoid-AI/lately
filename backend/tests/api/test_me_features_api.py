@@ -8,7 +8,7 @@ from tests.fixtures import CARDS
 pytestmark = pytest.mark.db
 
 DEFAULTS = {"reading_font": "newsreader", "text_size": 16, "theme": "light",
-            "push_digests": True, "offline_reading": True}
+            "push_digests": True, "offline_reading": True, "auto_stacks": True}
 
 
 def auth(token):

@@ -51,6 +51,7 @@ from ..search.embed import card_embedding_text, to_pgvector
 from ..search.seed import reel_url
 from ..services import instagram as ig
 from ..services.billing import EFFECTIVE_EXPIRY_SQL, EFFECTIVE_PLAN_SQL
+from ..services.grouping import themes
 from ..services.saves_view import SAVE_COLUMNS, SAVE_FROM, to_save_detail
 from ..services.text import clean, clean_text
 from ..urls import is_share_link, parse_shortcode
@@ -68,6 +69,7 @@ NEXT: dict[str, str | None] = {
     "finalize": None,
     "embed": None,
     "deliver": None,
+    "auto_stacks": None,
 }
 
 
@@ -673,6 +675,8 @@ async def embed(db: asyncpg.Pool, job: dict[str, Any]) -> None:
     await db.execute("update public.reels set embedding = $2::vector where id = $1::uuid",
                      str(reel_id), to_pgvector(vec))
     await _metric(db, "worker", "embed", started, "ok", {"chars": len(text)})
+    # A new card may belong in the user's auto stacks (#58): file it when the queue is idle.
+    await db.execute(ENQUEUE_AUTO_STACKS, str(reel_id))
     return
 
 
@@ -710,6 +714,103 @@ async def deliver(db: asyncpg.Pool, job: dict[str, Any]) -> None:
     await ig.send_reply(row["ig_user_id"], ig.CARD_READY.format(title=title) if title
                         else ig.CARD_READY_UNTITLED)
     await _metric(db, "worker", "deliver", started, "ok")
+
+
+# ------------------------------------------------------------ auto stacks --
+# #58, migration 0021. Themes come from the cards (services/grouping); no AI call.
+
+AUTO_MIN_SAVES = 3      # a theme needs this many cards to become a stack
+AUTO_MAX_STACKS = 12    # auto stacks per user (kept ones no longer count)
+AUTO_IDLE_RETRY_S = 60  # user-facing work waiting: try again in a minute
+AUTO_DEBOUNCE_S = 30    # several cards finishing together make one run
+AUTO_WINDOW = 500       # newest cards considered
+
+# One run per user, a little later: after an enriched save's embedding, unless one is queued
+# or the user turned auto stacks off. $1 the save.
+ENQUEUE_AUTO_STACKS = f"""
+insert into public.jobs (kind, payload, stage, run_at)
+select 'auto_stacks', jsonb_build_object('user_id', r.auth_user_id::text), 'auto_stacks',
+       now() + interval '{AUTO_DEBOUNCE_S} seconds'
+from public.reels r
+where r.id = $1::uuid and r.status = 'enriched' and r.auth_user_id is not null
+  and coalesce((select p.auto_stacks from public.preferences p
+                where p.auth_user_id = r.auth_user_id), true)
+  and not exists (select 1 from public.jobs j
+                  where j.kind = 'auto_stacks' and j.payload->>'user_id' = r.auth_user_id::text
+                    and j.locked_at is null)
+"""
+
+# Work someone is waiting for: a save being made, a reply, an export.
+_USER_FACING_BUSY = """
+select exists (select 1 from public.jobs
+               where kind in ('enrich', 'embed', 'deliver', 'export')
+                 and (run_at <= now() or locked_at is not null))
+"""
+
+
+@stage("auto_stacks")
+async def auto_stacks(db: asyncpg.Pool, job: dict[str, Any]) -> None:
+    """Build and fill one user's auto stacks (#58): every theme (place, tag, then category)
+    shared by AUTO_MIN_SAVES+ cards becomes a stack named after it, up to AUTO_MAX_STACKS;
+    new matching cards are added to existing auto stacks. Never renames a stack, never adds
+    back a save the user removed, never re-creates a theme they deleted, never fills a stack
+    they kept. Runs only while no user-facing job waits (else Reschedule, no attempt used)."""
+    started = time.monotonic()
+    uid = str(job["payload"]["user_id"])
+    if await db.fetchval(_USER_FACING_BUSY):
+        raise Reschedule(AUTO_IDLE_RETRY_S, "user-facing jobs waiting")
+    on = await db.fetchval("select coalesce((select auto_stacks from public.preferences "
+                           "where auth_user_id = $1::uuid), true)", uid)
+    if not on:
+        await _metric(db, "worker", "auto_stacks", started, "skipped", {"reason": "off"})
+        return
+    rows = await db.fetch(
+        f"""select {SAVE_COLUMNS} {SAVE_FROM}
+            where r.auth_user_id = $1::uuid and r.status = 'enriched'
+            order by r.created_at desc, r.id limit {AUTO_WINDOW}""", uid)
+    found = themes([to_save_detail(r) for r in rows], AUTO_MIN_SAVES)
+    created = filed = 0
+    async with db.acquire() as con, con.transaction():
+        existing = {r["auto_key"]: r for r in await con.fetch(
+            "select id, kind, auto_key from public.stacks "
+            "where auth_user_id = $1::uuid and auto_key is not null for update", uid)}
+        blocked_themes: set[str] = set()
+        blocked_saves: dict[str, set[Any]] = {}
+        for b in await con.fetch("select auto_key, reel_id from public.auto_stack_blocks "
+                                 "where auth_user_id = $1::uuid", uid):
+            if b["reel_id"] is None:
+                blocked_themes.add(b["auto_key"])
+            else:
+                blocked_saves.setdefault(b["auto_key"], set()).add(b["reel_id"])
+        n_auto = sum(1 for r in existing.values() if r["kind"] == "auto")
+        for theme in found:
+            ids = [s.id for s in theme.members if s.id not in blocked_saves.get(theme.key, ())]
+            if theme.key in existing:
+                stack = existing[theme.key]
+                if stack["kind"] != "auto":
+                    continue  # kept as a normal stack: it no longer fills
+                stack_id = stack["id"]
+            else:
+                if (theme.key in blocked_themes or n_auto >= AUTO_MAX_STACKS
+                        or len(ids) < AUTO_MIN_SAVES):
+                    continue
+                stack_id = await con.fetchval(
+                    "insert into public.stacks (auth_user_id, name, kind, auto_key) "
+                    "values ($1::uuid, $2, 'auto', $3) returning id",
+                    uid, theme.label[:80], theme.key)
+                n_auto += 1
+                created += 1
+            # Newest card on top, like a stack someone filled by hand.
+            status = await con.execute(
+                """insert into public.stack_saves (stack_id, reel_id, added_at)
+                   select $1, x.id, now() - (x.n * interval '1 millisecond')
+                   from unnest($2::uuid[]) with ordinality as x(id, n)
+                   on conflict do nothing""", stack_id, ids)
+            filed += int(status.rsplit(" ", 1)[-1])
+        await con.execute("update public.profiles set auto_stacks_at = now() "
+                          "where id = $1::uuid", uid)
+    await _metric(db, "worker", "auto_stacks", started, "ok",
+                  {"themes": len(found), "created": created, "filed": filed})
 
 
 # ----------------------------------------------------------------- export --

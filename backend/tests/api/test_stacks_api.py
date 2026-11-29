@@ -9,7 +9,7 @@ from tests.fixtures import CARDS
 
 pytestmark = pytest.mark.db
 
-STACK_KEYS = {"id", "name", "category", "save_count", "updated_at", "cover_urls"}
+STACK_KEYS = {"id", "name", "category", "kind", "save_count", "updated_at", "cover_urls"}
 
 
 def auth(token):
