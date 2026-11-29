@@ -1,7 +1,14 @@
 name: android-apk
-# The test APK for phones. Every push to main that touches the app runs the tests, builds a
-# standalone release APK (the JavaScript is inside, no PC needed) and publishes it as a GitHub
-# Release. Install the newest one from
+# The test APK for phones: runs the tests, builds a standalone release APK (the JavaScript is
+# inside, no PC needed) and publishes it as a GitHub Release. Only when asked, one of:
+#   - a push to main that touches the app, whose last commit message contains [release]
+#   - a version tag:  git tag v1.0.3 && git push origin v1.0.3
+#   - Actions → android-apk → Run workflow
+# Other pushes start the workflow but skip both jobs (frontend-ci.yml still tests every push).
+# The release is always tagged apk-<run>, even for a version tag (that goes in the title):
+# the app's own updater (frontend/src/updates/release.ts) only reads apk-<run> tags.
+# Use [release] or a tag for a commit, not both: the second run cancels the first only while it
+# is still building. Install the newest one from
 #   https://github.com/Mitovoid-AI/lately/releases/latest/download/lately.apk
 # It runs in demo mode (sample saves, no backend) until the repository variables
 # EXPO_PUBLIC_API_URL (https), EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
@@ -10,19 +17,27 @@ name: android-apk
 on:
   push:
     branches: [main]
+    # GitHub ignores the paths filter for tag pushes, so a version tag always builds.
+    tags: ["v[0-9]*"]
     paths:
       - "frontend/**"
       - ".github/workflows/android-apk.yml"
       - ".github/workflows/tests.yml"
   workflow_dispatch:
 concurrency:
-  group: android-apk-${{ github.ref }}
+  # Per commit: a version tag pushed while that commit's [release] build runs replaces it.
+  group: android-apk-${{ github.sha }}
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   # Lint, type check, app tests and API unit tests must pass before the APK is built.
+  # Skipped unless a release was asked for; build then skips too, since it needs tests.
   tests:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.ref, 'refs/tags/v') ||
+      contains(github.event.head_commit.message, '[release]')
     uses: ./.github/workflows/tests.yml
   build:
     needs: tests
@@ -93,8 +108,10 @@ jobs:
           set -euo pipefail
           cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/lately.apk"
           short="${GITHUB_SHA::7}"
+          title="Lately test build $RUN ($BUILD_MODE)"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then title="Lately $GITHUB_REF_NAME, test build $RUN ($BUILD_MODE)"; fi
           notes=$(printf '%s\n' \
-            "Test build $RUN of Lately from \`main\` at $short, in **$BUILD_MODE mode**." \
+            "Test build $RUN of Lately from \`$GITHUB_REF_NAME\` at $short, in **$BUILD_MODE mode**." \
             "" \
             "Install: open this page on your Android phone, tap **lately.apk**, then Install (allow installs from your browser if asked)." \
             "" \
@@ -104,6 +121,6 @@ jobs:
           if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then tag="$tag-$GITHUB_RUN_ATTEMPT"; fi
           gh release create "$tag" "$RUNNER_TEMP/lately.apk" \
             --target "$GITHUB_SHA" \
-            --title "Lately test build $RUN ($BUILD_MODE)" \
+            --title "$title" \
             --notes "$notes" \
             --latest

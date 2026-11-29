@@ -35,9 +35,10 @@ If saves don't load, allow Python through Windows Firewall on private networks (
 
 **Instagram's Share → Lately** needs the native build (Expo Go has no share target). The
 debug APK at `android/app/build/outputs/apk/debug/app-debug.apk` has it and loads its JS
-from Metro, so JS changes need no rebuild. No Android toolchain on this PC? Every push to
-`main` that touches the app runs the tests and publishes a standalone test APK as a GitHub
-Release (`.github/workflows/android-apk.yml`); on the phone, install the newest from
+from Metro, so JS changes need no rebuild. No Android toolchain on this PC? A push to `main`
+whose last commit message contains `[release]` (or a `v1.0.3`-style tag, or Run workflow in
+Actions) runs the tests and publishes a standalone test APK as a GitHub Release
+(`.github/workflows/android-apk.yml`); on the phone, install the newest from
 https://github.com/Mitovoid-AI/lately/releases/latest/download/lately.apk. It needs no PC,
 and runs in demo mode until the live `EXPO_PUBLIC_*` repository variables are set.
 Sign in from the APK, not Expo Go: Supabase's `exp://**` redirect pattern doesn't match

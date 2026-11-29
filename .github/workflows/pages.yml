@@ -6,10 +6,11 @@ name: pages
 # newest release. Releases made by Actions can't start workflows themselves, hence workflow_run.
 # Optional repository variables fill the policy pages: LATELY_SUPPORT_EMAIL, LATELY_DELETION_DAYS.
 on:
+  # No branches filter: a run started by a version tag reports the tag as its branch. The deploy
+  # still builds main (workflow_run checks out the default branch).
   workflow_run:
     workflows: [android-apk]
     types: [completed]
-    branches: [main]
   push:
     branches: [main]
     paths:
