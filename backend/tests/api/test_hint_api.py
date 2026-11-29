@@ -159,3 +159,25 @@ async def test_hint_at_the_retry_cap_is_stored_but_not_requeued(client, db, make
     assert (await _hint(db, rid))["caption"] == GOOD["caption"]
     assert await _enrich_jobs(db, rid) == []
     assert await db.fetchval("select status from public.reels where id = $1", rid) == "partial"
+
+
+async def test_a_waiting_save_takes_its_caption_from_the_hint(client, db, make_user, jwt_for):
+    """#56: a waiting save has no card; the phone's read of the caption names it."""
+    uid = await make_user()
+    rid = await _save(db, uid, status="waiting")
+    r = await client.post(f"/saves/{rid}/hint", json={**GOOD, "shortcode": SC},
+                          headers=auth(jwt_for(uid)))
+    assert r.status_code == 202 and r.json()["requeued"] is False
+    assert await db.fetchval("select caption_hint from public.reels where id = $1",
+                             rid) == GOOD["caption"]
+    assert await _enrich_jobs(db, rid) == []  # still waiting: nothing runs
+    # A caption it already has (from an Instagram DM) is kept.
+    await client.post(f"/saves/{rid}/hint", json={**GOOD, "caption": "something else"},
+                      headers=auth(jwt_for(uid)))
+    assert await db.fetchval("select caption_hint from public.reels where id = $1",
+                             rid) == GOOD["caption"]
+    # A save that isn't waiting keeps no caption of its own (its card has the real one).
+    other = await _save(db, uid, code="HINT2")
+    await client.post(f"/saves/{other}/hint", json=GOOD, headers=auth(jwt_for(uid)))
+    assert await db.fetchval("select caption_hint from public.reels where id = $1",
+                             other) is None

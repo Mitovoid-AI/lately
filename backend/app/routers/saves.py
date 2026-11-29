@@ -275,6 +275,12 @@ async def device_hint(save_id: uuid.UUID, body: DeviceHintRequest,
         stored = {**hint, "shortcode": body.shortcode, "at": time.time()}
         await con.execute("update public.reels set device_hint = $2::jsonb where id = $1",
                           save_id, json.dumps(stored))
+        if reel["status"] == "waiting" and hint.get("caption"):
+            # A waiting save (#56) has no card to show: the phone's read of the caption makes
+            # it recognisable and findable, on this user's save only (like a DM's caption).
+            await con.execute(
+                "update public.reels set caption_hint = left($2, 2200) "
+                "where id = $1 and caption_hint is null", save_id, hint["caption"])
         requeued = False
         if reel["status"] == "partial" and not await con.fetchval(
             "select exists (select 1 from public.jobs "

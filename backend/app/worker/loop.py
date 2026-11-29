@@ -229,6 +229,10 @@ async def _sweep(db: asyncpg.Pool, stale: timedelta) -> None:
         log.info("swept %d stuck jobs", swept)
     if runtime().embedder is not None and (n := await requeue_missing_embeddings(db)):
         log.info("re-enqueued %d embed jobs for saves without an embedding", n)
+    # Waiting saves (#56) become cards as soon as the plan allows: on the 1st of the month
+    # (oldest first, starred before them, up to the free limit) or all of them on Pro.
+    if promoted := await db.fetchval("select public.promote_all_waiting()"):
+        log.info("made %d waiting saves into cards", promoted)
 
 
 async def _release_held(db: asyncpg.Pool, worker_id: str) -> int:

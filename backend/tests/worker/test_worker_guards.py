@@ -222,3 +222,24 @@ async def test_sweep_requeues_embeds_for_enriched_saves_without_one(db, make_use
     assert queued == {str(ids["old"]), str(ids["cooled"]), str(ids["queued"])}
     assert await db.fetchval("select count(*) from public.jobs") == 3
     assert await loop.requeue_missing_embeddings(db) == 0  # nothing twice
+
+
+# ------------------------------------------------------ waiting saves (#56) --
+
+@pytest.mark.db
+async def test_the_sweep_makes_waiting_saves_cards_when_the_month_allows(db, make_user,
+                                                                         offline_enrichment):
+    uid = await make_user()
+    await db.execute("insert into public.profiles (id, saves_free_limit) values ($1, 1) "
+                     "on conflict (id) do update set saves_free_limit = 1", uid)
+    url = "https://www.instagram.com/reel/{}/"
+    await db.execute("select public.save_reel($1, $2, 'app_share', $2)", uid, url.format("SW0"))
+    waiting = await db.fetchval("select reel_id from public.save_reel($1, $2, 'app_share', $2)",
+                                uid, url.format("SW1"))
+    await loop._sweep(db, timedelta(minutes=10))  # this month's free save is used: it waits
+    assert await db.fetchval("select status from public.reels where id = $1", waiting) == "waiting"
+    await db.execute("update public.save_events set created_at = now() - interval '40 days'")
+    await loop._sweep(db, timedelta(minutes=10))  # a new month
+    assert await db.fetchval("select status from public.reels where id = $1", waiting) == "pending"
+    assert await db.fetchval("select count(*) from public.jobs where kind = 'enrich' "
+                             "and payload->>'reel_id' = $1", str(waiting)) == 1
