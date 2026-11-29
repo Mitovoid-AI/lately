@@ -8,14 +8,16 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { CategoryPill } from "../Chip";
 import { Icon } from "../Icon";
 import { PressableScale } from "../motion/PressableScale";
-import { cardTitle } from "../ReelCard";
+import { cardTitle, WAITING_LABEL } from "../ReelCard";
 import { Thumb } from "../Thumb";
 
 /** "@creator · 3d": who made it and how long ago it was saved. */
 function metaLine(hit: SearchHit, now: number): string {
   const s = hit.save;
   const who = s.creator ? `@${s.creator}` : null;
-  return [who, relativeShort(s.created_at, now)].filter(Boolean).join(" · ");
+  // A waiting save (#56) says so first: it isn't a card yet.
+  const waiting = s.status === "waiting" ? WAITING_LABEL : null;
+  return [waiting, who, relativeShort(s.created_at, now)].filter(Boolean).join(" · ");
 }
 
 /** The image a result shows: the photo once the card is ready, otherwise nothing yet. */
@@ -45,11 +47,11 @@ export function WhyChips({ chips, className = "" }: { chips: WhyChip[]; classNam
   );
 }
 
-function NoImage({ size }: { size: number }) {
+function NoImage({ size, waiting = false }: { size: number; waiting?: boolean }) {
   const { colors } = useTheme();
   return (
     <View className="absolute inset-0 items-center justify-center">
-      <Icon name="movie" size={size} color={colors.ink3} />
+      <Icon name={waiting ? "lock-outline" : "movie"} size={size} color={colors.ink3} />
     </View>
   );
 }
@@ -75,6 +77,7 @@ export const BestMatch = memo(function BestMatch({
       accessibilityRole="button"
       accessibilityLabel={[
         cardTitle(s),
+        s.status === "waiting" ? WAITING_LABEL : null,
         s.creator ? `@${s.creator}` : null,
         s.category,
         chips.length ? `Matched: ${chips.map((c) => c.text).join(", ")}` : null,
@@ -87,7 +90,7 @@ export const BestMatch = memo(function BestMatch({
     >
       <View className="overflow-hidden rounded-2xl border border-hairline bg-card">
         <Thumb uri={uri} aspect={16 / 10} radius={0}>
-          {uri ? null : <NoImage size={36} />}
+          {uri ? null : <NoImage size={36} waiting={s.status === "waiting"} />}
         </Thumb>
         <View className="px-4 pb-4 pt-3">
           <Text numberOfLines={3} className="font-display text-display-md text-ink">
@@ -123,7 +126,9 @@ export const CompactRow = memo(function CompactRow({
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={[cardTitle(s), s.creator ? `@${s.creator}` : null, s.category].filter(Boolean).join(", ")}
+      accessibilityLabel={[cardTitle(s), s.status === "waiting" ? WAITING_LABEL : null, s.creator ? `@${s.creator}` : null, s.category]
+        .filter(Boolean)
+        .join(", ")}
       onPress={() => onOpen(hit)}
       scaleTo={1}
       highlightColor={colors.raised}
@@ -131,7 +136,7 @@ export const CompactRow = memo(function CompactRow({
     >
       <View style={{ width: 56 }}>
         <Thumb uri={uri} aspect={56 / 72} radius={12}>
-          {uri ? null : <NoImage size={20} />}
+          {uri ? null : <NoImage size={20} waiting={s.status === "waiting"} />}
         </Thumb>
       </View>
       <View className="ml-3 flex-1">

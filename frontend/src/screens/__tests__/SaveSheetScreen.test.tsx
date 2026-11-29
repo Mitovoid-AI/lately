@@ -155,17 +155,22 @@ test("text without a reel link", async () => {
   expect(screen.getByText("Paste or share a link to an Instagram reel or post.")).toBeTruthy();
 });
 
-test("monthly limit shows the limit, the reset date and what Pro changes", async () => {
+test("past the monthly limit the reel is kept as waiting, and the sheet says when it becomes a card (#56)", async () => {
   mockParams = { text: link("QUOTA") };
   await renderWithProviders(<SaveSheetScreen />);
-  expect(await screen.findByText("You've used all 20 free saves this month")).toBeTruthy();
-  expect(await screen.findByText("Saves reset on Nov 1. Pro removes the monthly cap.")).toBeTruthy();
+  expect(await screen.findByText("Kept for later")).toBeTruthy();
+  expect(
+    await screen.findByText(
+      "You've used this month's 20 free saves, so Lately kept the link but hasn't made a card yet. It becomes one on Nov 1, or right away with Pro.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText("Saved")).toBeNull();
 });
 
-test("monthly limit: Upgrade to Pro replaces the sheet with the paywall, and the reel goes along", async () => {
+test("a waiting reel: Make it a card now replaces the sheet with the paywall, and the reel goes along", async () => {
   mockParams = { text: link("QUOTA") };
   await renderWithProviders(<SaveSheetScreen />);
-  await fireEvent.press(await screen.findByRole("button", { name: "Upgrade to Pro" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Make it a card now with Pro" }));
   expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: "/pro", params: { text: link("QUOTA") } });
   expect(mockRouter.back).not.toHaveBeenCalled();
 });
@@ -174,23 +179,65 @@ test("a link pasted into the sheet goes along to the paywall too", async () => {
   await renderWithProviders(<SaveSheetScreen />);
   await fireEvent.changeText(screen.getByPlaceholderText("instagram.com/reel/…"), link("QUOTA"));
   await fireEvent.press(screen.getByText("Save"));
-  await fireEvent.press(await screen.findByRole("button", { name: "Upgrade to Pro" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Make it a card now with Pro" }));
   expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: "/pro", params: { text: link("QUOTA") } });
 });
 
-test("monthly limit: Not now just closes the sheet", async () => {
+test("a waiting reel: Done just closes the sheet", async () => {
   mockParams = { text: link("QUOTA") };
+  await renderWithProviders(<SaveSheetScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Done" }));
+  expect(mockRouter.back).toHaveBeenCalled();
+  expect(mockRouter.replace).not.toHaveBeenCalled();
+});
+
+test("a waiting reel before the account has loaded still says when", async () => {
+  mockParams = { text: link("QUOTA") };
+  const api: LatelyApi = { ...demoApi(), getMe: () => new Promise(() => {}) };
+  await renderWithProviders(<SaveSheetScreen />, { api });
+  expect(await screen.findByText(/It becomes one at the start of next month, or right away with Pro\./)).toBeTruthy();
+});
+
+test("the waiting list full: says so, offers Pro, the waiting list and Not now", async () => {
+  mockParams = { text: link("WAITFULL") };
+  await renderWithProviders(<SaveSheetScreen />);
+  expect(await screen.findByText("Your waiting list is full")).toBeTruthy();
+  expect(
+    await screen.findByText(
+      "You've used this month's free saves and 100 reels are already waiting for Nov 1, so this one wasn't kept. Delete some waiting reels, or get Pro to make them all cards now.",
+    ),
+  ).toBeTruthy();
+  await fireEvent.press(screen.getByRole("button", { name: "See waiting reels" }));
+  expect(mockRouter.replace).toHaveBeenCalledWith("/waiting");
+});
+
+test("the waiting list full: Upgrade to Pro takes the reel along; Not now closes", async () => {
+  mockParams = { text: link("WAITFULL") };
+  await renderWithProviders(<SaveSheetScreen />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Upgrade to Pro" }));
+  expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: "/pro", params: { text: link("WAITFULL") } });
+});
+
+test("the waiting list full: Not now just closes the sheet", async () => {
+  mockParams = { text: link("WAITFULL") };
   await renderWithProviders(<SaveSheetScreen />);
   await fireEvent.press(await screen.findByRole("button", { name: "Not now" }));
   expect(mockRouter.back).toHaveBeenCalled();
   expect(mockRouter.replace).not.toHaveBeenCalled();
 });
 
-test("monthly limit before the account has loaded still says what Pro changes", async () => {
-  mockParams = { text: link("QUOTA") };
-  const api: LatelyApi = { ...demoApi(), getMe: () => new Promise(() => {}) };
-  await renderWithProviders(<SaveSheetScreen />, { api });
-  expect(await screen.findByText("Pro removes the monthly cap.")).toBeTruthy();
+test("kept as waiting while the store already says Pro: the sheet syncs the plan and shows it saved", async () => {
+  const api = demoApi();
+  jest.spyOn(api, "createSave").mockResolvedValueOnce({ reel_id: "s-w", deduped: false, status: "waiting" });
+  const syncPlan = jest.spyOn(api, "syncPlan");
+  const fake = fakeBilling({ isProActive: jest.fn(async () => true) });
+  await renderWithProviders(<SaveSheetScreen />, { api, billing: fake.client });
+  await waitFor(() => expect(fake.client.isProActive).toHaveBeenCalled());
+  await act(async () => {});
+  await fireEvent.changeText(screen.getByPlaceholderText("instagram.com/reel/…"), link("QUOTA"));
+  await fireEvent.press(screen.getByText("Save"));
+  expect(await screen.findByText("Saved")).toBeTruthy();
+  expect(syncPlan).toHaveBeenCalledTimes(1);
 });
 
 test("the store says Pro but the server hasn't heard: the sheet syncs the plan and retries the save once", async () => {
@@ -248,12 +295,12 @@ test("Pro turning on says so and offers nothing to buy; Close just closes", asyn
 });
 
 test("on the free plan the limit is final: no sync, no retry", async () => {
-  mockParams = { text: link("QUOTA") };
+  mockParams = { text: link("WAITFULL") };
   const api = demoApi();
   const createSave = jest.spyOn(api, "createSave");
   const syncPlan = jest.spyOn(api, "syncPlan");
   await renderWithProviders(<SaveSheetScreen />, { api });
-  expect(await screen.findByText("You've used all 20 free saves this month")).toBeTruthy();
+  expect(await screen.findByText("Your waiting list is full")).toBeTruthy();
   expect(createSave).toHaveBeenCalledTimes(1);
   expect(syncPlan).not.toHaveBeenCalled();
 });
@@ -527,7 +574,7 @@ test("the first card a person ever saves is celebrated once; the next one is not
 });
 
 test("the Pro quota outcome still replaces the sheet with the paywall, and no tracker shows for a save that did not happen", async () => {
-  mockParams = { text: link("QUOTA") };
+  mockParams = { text: link("WAITFULL") };
   await renderWithProviders(<SaveSheetScreen firstCardStore={createMemoryStore(FIRST_CARD_SEEN)} />);
   expect(await screen.findByRole("button", { name: "Upgrade to Pro" })).toBeTruthy();
   expect(screen.queryByText("Saved")).toBeNull();
@@ -858,7 +905,8 @@ describe("After sharing: save and go back", () => {
   });
 
   test.each([
-    ["the monthly limit", link("QUOTA"), "Upgrade to Pro"],
+    ["the waiting list full", link("WAITFULL"), "Upgrade to Pro"],
+    ["a reel kept as waiting", link("QUOTA"), "Kept for later"],
     ["a text with no reel link", "hello", "No reel link found"],
     ["a failure", "boom", "Couldn't reach Lately"],
   ])("%s waits for a decision and never closes by itself", async (_label, text, shown) => {

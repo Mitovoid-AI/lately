@@ -35,7 +35,7 @@ import { IconButton } from "../components/motion/IconButton";
 import { PressableScale } from "../components/motion/PressableScale";
 import { Reveal } from "../components/motion/Reveal";
 import { usePop } from "../components/motion/feedback";
-import { cardTitle } from "../components/ReelCard";
+import { cardTitle, WAITING_LABEL } from "../components/ReelCard";
 import { SaveTracker } from "../components/save/SaveTracker";
 import { Sheet } from "../components/Sheet";
 import { Skeleton, SkeletonGroup } from "../components/Skeleton";
@@ -43,7 +43,8 @@ import { Thumb } from "../components/Thumb";
 import { useToast } from "../components/Toast";
 import { config } from "../config";
 import { useNow } from "../hooks/useNow";
-import { isRetryCapped, isStalePending, markRetryCapped, markRetried, pollWhilePending } from "../hooks/useSaves";
+import { isRetryCapped, isStalePending, markRetryCapped, markRetried, pollWhilePending, useMe } from "../hooks/useSaves";
+import { readyWhen } from "../lib/waiting";
 import { useReadingStyle } from "../hooks/usePreferences";
 import { savedAgo } from "../lib/dates";
 import { sendDeviceHint } from "../lib/deviceFetch";
@@ -206,12 +207,13 @@ function Hero({
       </Thumb>
     );
   }
-  if (card.status === "partial" || !card.thumbnail_url) {
+  if (card.status === "partial" || card.status === "waiting" || !card.thumbnail_url) {
+    const waiting = card.status === "waiting";
     return (
       <Thumb uri={null} aspect={HERO_ASPECT} radius={HERO_RADIUS} className="border border-hairline">
         <View className="flex-1 items-center justify-center bg-raised">
-          <Icon name="image-not-supported" size={40} color={colors.ink3} />
-          <Text className="mt-2 font-sans-medium text-body text-ink-2">Preview unavailable</Text>
+          <Icon name={waiting ? "lock-outline" : "image-not-supported"} size={40} color={colors.ink3} />
+          <Text className="mt-2 font-sans-medium text-body text-ink-2">{waiting ? WAITING_LABEL : "Preview unavailable"}</Text>
         </View>
         {openIg}
       </Thumb>
@@ -280,6 +282,7 @@ export function CardDetailScreen() {
   const insets = useSafeAreaInsets();
   const now = useNow();
   const readingStyle = useReadingStyle();
+  const me = useMe().data;
   const [menuOpen, setMenuOpen] = useState(false);
   // More → Edit title & category: the menu turns into the edit form.
   const [editingCard, setEditingCard] = useState(false);
@@ -334,6 +337,21 @@ export function CardDetailScreen() {
     queryClient.invalidateQueries({ queryKey: ["search"] });
     queryClient.invalidateQueries({ queryKey: ["stack"] });
     queryClient.invalidateQueries({ queryKey: ["curated"] });
+  }
+
+  async function toggleStar() {
+    if (!card) return;
+    const next = !card.starred;
+    haptic.selection();
+    queryClient.setQueryData<SaveDetail>(["save", id], (old) => (old ? { ...old, starred: next } : old));
+    try {
+      await api.setStarred(id, next);
+      queryClient.invalidateQueries({ queryKey: ["saves", "waiting"] });
+    } catch {
+      queryClient.setQueryData<SaveDetail>(["save", id], (old) => (old ? { ...old, starred: !next } : old));
+      haptic.error();
+      toast.show("Couldn't change that. Try again.");
+    }
   }
 
   async function saveEdit(edit: CardEdit) {
@@ -515,6 +533,27 @@ export function CardDetailScreen() {
             <Text className="font-sans text-meta text-ink-2">{savedAgo(card.created_at, now)}</Text>
           </View>
         </Reveal>
+
+        {card.status === "waiting" ? (
+          // Kept past the month's free saves (#56): when it becomes a card, and how to hurry it.
+          <Reveal index={next()} style={{ marginTop: 16 }}>
+            <Text className="font-sans text-body text-ink-2">
+              {me && me.plan !== "free"
+                ? "Your Pro plan is turning this into a card now."
+                : `Past this month's free saves, so this isn't a card yet. It becomes one ${readyWhen(me?.resets_on)}, or right away with Pro.`}
+            </Text>
+            <Button
+              title={card.starred ? "Starred: it becomes a card first" : "Star it: make it a card first"}
+              variant="secondary"
+              icon={card.starred ? "star" : "star-border"}
+              onPress={toggleStar}
+              className="mt-3"
+            />
+            {me && me.plan === "free" ? (
+              <Button title="Make it a card now with Pro" onPress={() => router.push("/pro")} className="mt-2" />
+            ) : null}
+          </Reveal>
+        ) : null}
 
         {pending ? (
           // The server's real step, named the way Home and the save sheet name it.

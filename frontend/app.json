@@ -65,7 +65,8 @@
           "androidIntentFilters": ["text/plain"],
           "disableIOS": true
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": false

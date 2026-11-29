@@ -5,6 +5,8 @@ import { readInstagramLink } from "./instagram";
 export type SaveOutcome =
   | { kind: "saved"; reelId: string }
   | { kind: "deduped"; reelId: string }
+  /** Past this month's free saves: kept, and made into a card on the 1st (or now with Pro). */
+  | { kind: "waiting"; reelId: string }
   /** No link Lately saves; `notReel` when there is an Instagram link, but to a profile, story or the like. */
   | { kind: "bad_url"; notReel?: boolean }
   | { kind: "quota" }
@@ -29,7 +31,8 @@ export const QUEUED_BODY: Record<QueueReason, string> = {
 };
 
 export function outcomeFromResult(r: SaveResult): SaveOutcome {
-  return r.deduped ? { kind: "deduped", reelId: r.reel_id } : { kind: "saved", reelId: r.reel_id };
+  if (r.deduped) return { kind: "deduped", reelId: r.reel_id };
+  return r.status === "waiting" ? { kind: "waiting", reelId: r.reel_id } : { kind: "saved", reelId: r.reel_id };
 }
 
 /** The server's own words (BAD_URL) for an Instagram link that isn't a reel or post. */

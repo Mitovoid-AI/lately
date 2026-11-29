@@ -5,7 +5,7 @@ import { ApiError } from "../../api/contract";
 import { enqueueSave, queueKey, readQueue } from "../../lib/saveQueue";
 import { createMemoryStore } from "../../test/memoryStore";
 import { demoApi, renderWithProviders } from "../../test/render";
-import { droppedMessage, useSaveQueue } from "../useSaveQueue";
+import { droppedMessage, savedMessage, useSaveQueue } from "../useSaveQueue";
 
 // The device-side read never settles here: the flush must not wait for it.
 jest.mock("../../lib/deviceFetch", () => ({
@@ -131,18 +131,18 @@ test("a queued share the server refuses for good says why", async () => {
   const api = demoApi();
   jest.spyOn(api, "createSave").mockRejectedValueOnce(new ApiError("QUOTA_EXCEEDED", 429));
   await renderWithProviders(<Probe />, { api, queueStore });
-  expect(await screen.findByText("1 reel you shared offline didn't save: you've used this month's free saves.")).toBeTruthy();
+  expect(await screen.findByText("1 reel you shared offline didn't save: your waiting list is full.")).toBeTruthy();
   expect(await screen.findByText("queued: 0")).toBeTruthy();
 });
 
 test("the refusal says the reason for each kind, and counts each", () => {
   expect(droppedMessage(["QUOTA_EXCEEDED"])).toBe(
-    "1 reel you shared offline didn't save: you've used this month's free saves.",
+    "1 reel you shared offline didn't save: your waiting list is full.",
   );
   expect(droppedMessage(["BAD_URL"])).toBe("1 share had no reel link, so nothing was saved.");
   expect(droppedMessage(["BAD_URL", "BAD_URL"])).toBe("2 shares had no reel link, so nothing was saved.");
   expect(droppedMessage(["QUOTA_EXCEEDED", "QUOTA_EXCEEDED", "BAD_URL"])).toBe(
-    "2 reels you shared offline didn't save: you've used this month's free saves. 1 share had no reel link, so nothing was saved.",
+    "2 reels you shared offline didn't save: your waiting list is full. 1 share had no reel link, so nothing was saved.",
   );
 });
 
@@ -164,4 +164,21 @@ test("a queued share refused as too long says so in the toast", async () => {
   await renderWithProviders(<Probe />, { api, queueStore });
   expect(await screen.findByText("1 share was too long to save.")).toBeTruthy();
   expect(screen.queryByText(/no reel link/)).toBeNull();
+});
+
+test("a share past the month's free saves is kept as waiting, and the toast says so (#56)", async () => {
+  const queueStore = createMemoryStore();
+  await enqueueSave(queueStore, KEY, LINK);
+  const api = demoApi();
+  jest.spyOn(api, "createSave").mockResolvedValueOnce({ reel_id: "w1", deduped: false, status: "waiting" });
+  await renderWithProviders(<Probe />, { api, queueStore });
+  expect(await screen.findByText("Kept 1 reel you shared offline. It waits for next month's free saves.")).toBeTruthy();
+  expect(await screen.findByText("queued: 0")).toBeTruthy();
+});
+
+test("the saved toast counts the ones that wait apart", () => {
+  expect(savedMessage(2, 0)).toBe("Saved 2 reels you shared offline");
+  expect(savedMessage(0, 2)).toBe("Kept 2 reels you shared offline. They wait for next month's free saves.");
+  expect(savedMessage(1, 1)).toBe("Saved 2 reels you shared offline. 1 waits for next month's free saves.");
+  expect(savedMessage(1, 3)).toBe("Saved 4 reels you shared offline. 3 wait for next month's free saves.");
 });

@@ -193,9 +193,12 @@ sender is asked to copy the post's link.
 | Code unknown, used or expired | That code didn't work. Get a new one in the Lately app: Account and settings, then Save from Instagram DMs. |
 | Not linked yet (at most once an hour) | To save reels here, connect your Lately account first: in the Lately app open Account and settings, then Save from Instagram DMs, and send me the code it shows. |
 | Saved | Saved to Lately. Your card will be ready in about 30 seconds. |
+| Saved on the free plan with 3 or fewer free saves left this month | the Saved text + "3 free saves left this month." ("1 free save left…"; "That was your last free save this month." at 0) |
+| Past this month's free saves (kept as a waiting save, #56) | That's past this month's 20 free saves, so I kept the link but haven't made a card yet. It'll be ready on 1 Dec, or right away with Lately Pro. |
+| A reel that is already waiting | That one is already waiting in your Lately library. |
 | That save's card is ready (second message, sent once; only within 23 hours of the save, Instagram's reply window; not for a card that ended partial) | Your card is ready: *its title* (the user's own title if they changed it; "Your card is ready in Lately." when it has none) |
 | Already saved | That one is already in your Lately library. |
-| Monthly free saves used | You've used this month's free saves. Lately Pro in the app gives you unlimited saves. |
+| Past the free saves and 100 reels already waiting | Your waiting list is full, so I couldn't keep this one. Lately Pro in the app gives you unlimited saves, or delete some waiting reels in the app. |
 | Hourly limit | That's a lot of saves at once. Try again in a little while. |
 | A profile or story link | That link isn't a reel or post. |
 | A text within 5 minutes of a save | Added your note. |

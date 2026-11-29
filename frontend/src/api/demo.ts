@@ -80,6 +80,7 @@ function toSave(d: SaveDetail): Save {
     channel: d.channel,
     stage: d.stage ?? null,
     fail_reason: d.status === "partial" ? (d.fail_reason ?? null) : null,
+    starred: d.starred ?? false,
   };
 }
 
@@ -148,6 +149,10 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
       places: s.places,
       media_status: s.media_status,
     };
+    if (s.status === "waiting") {
+      // Kept past the free monthly limit: no card yet, only the caption the door had (if any).
+      return { ...detail, stage: null, title: s.title_override ?? null, caption: s.caption_hint ?? null, category: s.category_override ?? null, thumbnail_url: null, creator: null, summary: null, steps: null, tags: null, places: [] };
+    }
     if (s.status !== "pending") return { ...detail, stage: null };
     return {
       ...detail,
@@ -200,6 +205,13 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
     setPlan(next, expiresAt = null) {
       plan = next;
       planExpiresAt = next === "pro" ? expiresAt : null;
+      // Going Pro makes every waiting save a card at once, as on the server.
+      if (next !== "free") {
+        for (const s of saves.filter((x) => x.status === "waiting")) {
+          Object.assign(s, { status: "pending", media_status: "pending", ready_at: now() + PENDING_MS });
+          startedAt.set(s.id, now());
+        }
+      }
     },
 
     async createSave(text) {
@@ -209,8 +221,11 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
       if (read.kind === "not_reel") throw new ApiError("BAD_URL", 422, "That link isn't a reel or post.");
       // A /share/ link has no shortcode until the server resolves it; demo keys it by its id.
       const link = { url: read.url, shortcode: read.shortcode ?? read.url.split("/share/")[1] };
-      // Pro has no monthly cap: the QUOTA sample link only trips on the free plan.
-      if (link.shortcode === "QUOTA" && plan === "free") throw new ApiError("QUOTA_EXCEEDED", 429, "Monthly save limit reached.");
+      // Pro has no monthly cap. On the free plan the QUOTA sample link is past this month's limit,
+      // so it waits (no card yet), and WAITFULL finds the waiting list full.
+      if (link.shortcode === "WAITFULL" && plan === "free") {
+        throw new ApiError("QUOTA_EXCEEDED", 429, "Monthly save limit reached and the waiting list is full.");
+      }
       if (link.shortcode === "RATE") throw new ApiError("RATE_LIMITED", 429, "Too many saves right now.");
       if (link.shortcode === "NETWORK") throw new ApiError("NETWORK", 0, "Network request failed.");
 
@@ -231,6 +246,11 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
         channel: "app_share",
         ready_at: now() + PENDING_MS,
       };
+      if (link.shortcode === "QUOTA" && plan === "free") {
+        Object.assign(save, { status: "waiting", ready_at: undefined });
+        saves = [save, ...saves];
+        return { reel_id: save.id, deduped: false, status: "waiting" };
+      }
       startedAt.set(save.id, now());
       saves = [save, ...saves];
       return { reel_id: save.id, deduped: false, status: "pending" };
@@ -241,7 +261,7 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
       const limit = Math.max(1, Math.min(p.limit ?? 25, 100));
       const before = p.before ? Date.parse(p.before) : Infinity;
       return sorted()
-        .filter((s) => Date.parse(s.created_at) < before)
+        .filter((s) => Date.parse(s.created_at) < before && s.status !== "waiting")
         .map((s) => toSave(present(s)))
         .filter((s) => !p.category || s.category === p.category)
         .slice(0, limit);
@@ -268,6 +288,21 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
       await wait();
       const s = find(id);
       s.note = note;
+      return toSave(present(s));
+    },
+
+    async listWaiting() {
+      await wait();
+      return saves
+        .filter((s) => s.status === "waiting")
+        .sort((a, b) => Number(!!b.starred) - Number(!!a.starred) || Date.parse(a.created_at) - Date.parse(b.created_at))
+        .map((s) => toSave(present(s)));
+    },
+
+    async setStarred(id, starred) {
+      await wait();
+      const s = find(id);
+      s.starred = starred;
       return toSave(present(s));
     },
 
@@ -299,7 +334,9 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
         avatar_url: IMAGES.avatar,
         plan,
         plan_expires_at: planExpiresAt,
-        saves_this_month: saves.filter((s) => Date.parse(s.created_at) >= monthStart).length,
+        saves_this_month: saves.filter((s) => Date.parse(s.created_at) >= monthStart && s.status !== "waiting").length,
+        waiting_count: saves.filter((s) => s.status === "waiting").length,
+        waiting_limit: 100,
         saves_limit: 20,
         resets_on: next.toISOString().slice(0, 10),
         total_saves: saves.length,
@@ -405,6 +442,8 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
     async retryEnrichment(reelId) {
       await wait();
       const s = find(reelId);
+      // A waiting save becomes a card when the month's free saves allow, never by retry.
+      if (s.status === "waiting") throw new ApiError("NOT_FOUND", 404, "Nothing to retry for this save.");
       // A retried card goes back to processing; this time the demo "fetch" finds the reel.
       const recovered = s.status === "partial" && !s.title;
       Object.assign(s, {
@@ -470,7 +509,9 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
 
     async getCurated(): Promise<CuratedFeed> {
       await wait();
-      const all = sorted().map(present);
+      const all = sorted()
+        .filter((s) => s.status !== "waiting")
+        .map(present);
       // The same shapes the real feed sends (backend/app/routers/curated.py): a hero labelled THIS
       // WEEK, REVISIT or JUST SAVED whose title names a tag and its saves, then rows and lists
       // titled "Revisit · <category>" or "From over a month ago". The real feed picks its hero

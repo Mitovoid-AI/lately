@@ -219,10 +219,12 @@ and `INFRASTRUCTURE.md` §5).
 | 1 | PATCH | `/saves/{id}` | JWT | attach the "why?" note (follow-up, skippable); the user's own `title` / `category` for the card (#50, migration 0018; blank/null clears) | — |
 | 2 | POST | `/retries/{reel_id}` | JWT | re-enqueue enrichment from FETCH | `api/retry` |
 | 3 | GET | `/search?q=` | JWT | hybrid FTS + pgvector search | — |
-| 3 | GET | `/me` | JWT | profile + quota state | — |
+| 3 | GET | `/me` | JWT | profile + quota state (+ `waiting_count`, `waiting_limit`, #56) | — |
 | 4 | GET, POST | `/webhooks/instagram` | hub.verify_token / X-Hub-Signature-256 | Door 2 IG DM bot (404 until the `INSTAGRAM_*` settings are set; `docs/instagram-dm-setup.md`) | — |
 | 4 | GET, POST, DELETE | `/me/instagram`, `/me/instagram/code` | JWT | link state, one-time link code (15 min), unlink | — |
 | — | GET | `/saves/categories` | JWT | the user's categories with counts, most used first | — |
+| — | GET | `/saves?status=waiting` | JWT | waiting saves (#56, kept past the free monthly limit) in processing order; plain `GET /saves` leaves them out | — |
+| — | PATCH | `/saves/{id}` `{starred}` | JWT | star a waiting save so it becomes a card first (#56) | — |
 | — | PATCH | `/stacks/{id}` | JWT | rename a stack | — |
 | — | POST | `/stacks/{id}/saves` | JWT | add one save (`save_id`) or several at once (`save_ids`, ≤100, all or nothing; #51) | — |
 | — | GET | `/saves/{id}/stacks` | JWT | ids of the user's stacks holding this save (#51) | — |

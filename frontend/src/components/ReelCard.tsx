@@ -30,6 +30,8 @@ export const PENDING_TITLE = "New reel";
 
 /** A tile whose card has been processing for too long: it stops shimmering and says so. */
 export const STALE_LABEL = "Didn't finish";
+/** A save kept past the month's free saves (#56): not a card yet. */
+export const WAITING_LABEL = "Waiting for its card";
 export const STALE_ACTION = "Tap to retry";
 
 /** The title a card shows: "New reel" while pending → real title → caption's first line → the link. */
@@ -97,6 +99,8 @@ export const ReelCard = memo(function ReelCard({
   const pending = save.status === "pending";
   const stale = isStalePending(save, now);
   const partial = save.status === "partial";
+  // Kept past the month's free saves (#56): no card yet, so a lock and no photo.
+  const waiting = save.status === "waiting";
   const category = pending ? null : save.category;
   const when = relativeShort(save.created_at, now);
   const meta = category ? `${category} · ${when}` : when;
@@ -106,7 +110,15 @@ export const ReelCard = memo(function ReelCard({
   const title = cardTitle(save);
   const note = save.note ? `“${save.note}”` : null;
   // A pending tile says which step the server is on, in the tracker's words ("Getting details" until it says).
-  const status = stale ? STALE_LABEL : pending ? stageLabel(save.stage) : partial ? "Preview unavailable" : null;
+  const status = stale
+    ? STALE_LABEL
+    : pending
+      ? stageLabel(save.stage)
+      : partial
+        ? "Preview unavailable"
+        : waiting
+          ? WAITING_LABEL
+          : null;
   // One screen-reader stop: title, note, meta, then the loading state if there is one.
   const label = [title, save.note, meta, status].filter(Boolean).join(", ");
 
@@ -147,13 +159,13 @@ export const ReelCard = memo(function ReelCard({
       {!pending && !uri ? (
         <View className="absolute inset-0 bg-raised">
           <View style={styles.upper} className="items-center justify-center px-3">
-            <Icon name="image-not-supported" size={28} color={colors.ink3} />
-            {partial ? (
+            <Icon name={waiting ? "lock-outline" : "image-not-supported"} size={28} color={colors.ink3} />
+            {partial || waiting ? (
               <Text
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 className="mt-2 text-center font-sans-medium text-meta text-ink-2"
               >
-                Preview unavailable
+                {status}
               </Text>
             ) : null}
           </View>

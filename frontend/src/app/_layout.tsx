@@ -139,6 +139,8 @@ function RootStack() {
         <Stack.Screen name="stack/[id]" />
         {/* Opens from Home's "See all"; Search is a tab now, so it has no stack entry. */}
         <Stack.Screen name="curated" />
+        {/* Reels kept past the month's free saves (#56), opened from Home's banner. */}
+        <Stack.Screen name="waiting" />
         <Stack.Screen name="account" />
         {/* Opened from Account: Help, Open-source licenses, and the Instagram connection. */}
         <Stack.Screen name="help" />

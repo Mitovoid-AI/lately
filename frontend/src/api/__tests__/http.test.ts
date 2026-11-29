@@ -189,6 +189,8 @@ test("every contract call hits its path and method", async () => {
   const cases: [string, (api: Api) => Promise<unknown>, string, string, unknown?, Reply?][] = [
     ["getSave", (a) => a.getSave("r 1"), "GET", "/saves/r%201", undefined, { status: 200, body: SAVE }],
     ["setNote", (a) => a.setNote("r1", "hi"), "PATCH", "/saves/r1", { note: "hi" }, { status: 200, body: SAVE }],
+    ["listWaiting", (a) => a.listWaiting(), "GET", "/saves?status=waiting", undefined, { status: 200, body: [] }],
+    ["setStarred", (a) => a.setStarred("r1", true), "PATCH", "/saves/r1", { starred: true }, { status: 200, body: SAVE }],
     [
       "editCard",
       (a) => a.editCard("r1", { title: "Mine", category: "Fitness" }),

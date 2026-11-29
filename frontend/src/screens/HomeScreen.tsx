@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,7 +10,8 @@ import { Chip } from "../components/Chip";
 import { ErrorState } from "../components/ErrorState";
 import { Header } from "../components/Header";
 import { BackForYou } from "../components/home/BackForYou";
-import { AttentionBanner, QUOTA_BANNER_AT, QueuedBanner, QuotaBanner } from "../components/home/Banners";
+import { AttentionBanner, QUOTA_BANNER_AT, QueuedBanner, QuotaBanner, WaitingBanner } from "../components/home/Banners";
+import { waitingSubtitle, waitingTitle } from "../lib/waiting";
 import { FirstRun } from "../components/home/FirstRun";
 import { SearchFrontDoor } from "../components/home/SearchFrontDoor";
 import { PressableScale } from "../components/motion/PressableScale";
@@ -23,6 +24,8 @@ import { needsRetry, useCategoryCounts, useMe, useSaves } from "../hooks/useSave
 import { countOf } from "../lib/counts";
 import { GRID_GAP, GRID_MAX_WIDTH, GRID_SIDE, gridLayout, memoryTileWidth } from "../lib/grid";
 import { haptic } from "../lib/haptics";
+import { deviceStore } from "../lib/storage";
+import { syncWaitingReminder } from "../lib/waitingReminder";
 import { CATEGORY_ORDER, categoryColor } from "../theme/categories";
 import { useTheme } from "../theme/ThemeProvider";
 
@@ -48,6 +51,17 @@ export function HomeScreen() {
   const all = useSaves();
   const saves = all.saves;
   const me = useMe().data;
+  // Waiting saves (#56): the phone reminds the person on the 1st, when they become cards.
+  const waitingCount = me?.waiting_count ?? 0;
+  useEffect(() => {
+    if (!me) return;
+    void syncWaitingReminder(
+      { plan: me.plan, saves_limit: me.saves_limit, resets_on: me.resets_on, waiting_count: waitingCount },
+      deviceStore,
+    );
+    // Only these fields change what is scheduled.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me?.plan, me?.saves_limit, me?.resets_on, waitingCount]);
   const counts = useCategoryCounts().data;
   const queue = useSaveQueue();
   const [filter, setFilter] = useState<Category | "All">("All");
@@ -115,6 +129,13 @@ export function HomeScreen() {
         {empty ? null : <SearchFrontDoor onPress={() => router.push("/search")} />}
         {me && me.plan === "free" && me.saves_limit - me.saves_this_month <= QUOTA_BANNER_AT ? (
           <QuotaBanner left={Math.max(me.saves_limit - me.saves_this_month, 0)} onUpgrade={() => router.push("/pro")} />
+        ) : null}
+        {me && (me.waiting_count ?? 0) > 0 ? (
+          <WaitingBanner
+            title={waitingTitle(me.waiting_count ?? 0)}
+            subtitle={waitingSubtitle(me.resets_on, me.plan !== "free")}
+            onShow={() => router.push("/waiting")}
+          />
         ) : null}
         {queue.queued.length > 0 ? (
           <QueuedBanner count={queue.queued.length} busy={queue.flushing} onRetry={() => queue.flush()} />

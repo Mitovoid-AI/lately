@@ -14,7 +14,16 @@ import { Reveal } from "../motion/Reveal";
  * A page opened from Account (Help, Open-source licenses, Instagram): the Legal pages' frame, a
  * back button and a small title over a scrolling column. Back with no history goes to Account.
  */
-export function SubScreen({ title, children }: { title: string; children: ReactNode }) {
+export function SubScreen({
+  title,
+  children,
+  backTo = "/account",
+}: {
+  title: string;
+  children: ReactNode;
+  /** Where Back goes when there is no history. */
+  backTo?: "/account" | "/";
+}) {
   const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -24,7 +33,7 @@ export function SubScreen({ title, children }: { title: string; children: ReactN
   return (
     <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center px-1" style={{ height: HEADER_HEIGHT }}>
-        <IconButton icon="arrow-back" size={24} color={colors.ink} label="Back" onPress={() => goBack(router, "/account")} />
+        <IconButton icon="arrow-back" size={24} color={colors.ink} label="Back" onPress={() => goBack(router, backTo)} />
         <Text
           accessibilityRole="header"
           numberOfLines={1}

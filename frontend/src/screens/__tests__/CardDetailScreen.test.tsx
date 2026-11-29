@@ -480,3 +480,19 @@ test("with no note to clear, an empty note cannot be saved", async () => {
   await fireEvent.press(await screen.findByText("Add a note"));
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 });
+
+test("a waiting save says when it becomes a card, can be starred, and offers Pro (#56)", async () => {
+  const api = demoApi();
+  const { reel_id } = await api.createSave("https://www.instagram.com/reel/QUOTA/");
+  const setStarred = jest.spyOn(api, "setStarred");
+  await open(reel_id, api);
+  expect(await screen.findByText(/Past this month's free saves, so this isn't a card yet\. It becomes one on Nov 1/)).toBeTruthy();
+  expect(screen.getAllByText("Waiting for its card").length).toBeGreaterThan(0);
+  await fireEvent.press(screen.getByRole("button", { name: "Star it: make it a card first" }));
+  expect(setStarred).toHaveBeenCalledWith(reel_id, true);
+  expect(await screen.findByRole("button", { name: "Starred: it becomes a card first" })).toBeTruthy();
+  await fireEvent.press(screen.getByRole("button", { name: "Make it a card now with Pro" }));
+  expect(mockRouter.push).toHaveBeenCalledWith("/pro");
+  // Nothing to retry: it becomes a card when the month allows.
+  expect(screen.queryByText("Try getting details again")).toBeNull();
+});

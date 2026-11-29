@@ -53,6 +53,8 @@ export interface DemoSave extends SaveDetail {
   /** The person's own title and category (PATCH /saves/{id}); they win over the card's own. */
   title_override?: string | null;
   category_override?: Category | null;
+  /** A waiting save's caption, as the server keeps it from an Instagram DM. */
+  caption_hint?: string | null;
   /** When a pending save turns into a card (ms epoch). */
   ready_at?: number;
 }

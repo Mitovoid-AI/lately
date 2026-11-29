@@ -2,7 +2,11 @@
 // The backend implements these paths (field names are snake_case to match FastAPI).
 // Which calls are live today is decided in ./index.ts (LIVE_ENDPOINTS).
 
-export type ReelStatus = "pending" | "enriched" | "partial";
+/**
+ * waiting: past the free plan's monthly limit; the link (and caption, from Instagram DMs) is kept
+ * but no card is made until the month's free saves allow it, starred first, or now with Pro.
+ */
+export type ReelStatus = "pending" | "enriched" | "partial" | "waiting";
 
 export type Category =
   | "Dev & Tools"
@@ -51,6 +55,8 @@ export interface Save {
   stage?: SaveStage | null;
   /** Why a partial card could not be completed; absent from older servers. */
   fail_reason?: FailReason | null;
+  /** A waiting save the person wants made into a card first; absent from older servers. */
+  starred?: boolean;
 }
 
 /** GET /saves/categories: how many of the person's saves are in a category. */
@@ -119,6 +125,10 @@ export interface Me {
   saves_this_month: number;
   saves_limit: number;
   resets_on: string;
+  /** Saves kept past the free monthly limit, not cards yet; absent from older servers. */
+  waiting_count?: number;
+  /** How many saves may wait (past it a save is refused with QUOTA_EXCEEDED). */
+  waiting_limit?: number;
   total_saves: number;
   stacks_count: number;
   member_since: string;
@@ -246,6 +256,10 @@ export interface LatelyApi {
   setNote(id: string, note: string): Promise<Save>;
   /** PATCH /saves/{id} {title, category}: the person's own title and category for the card */
   editCard(id: string, edit: CardEdit): Promise<Save>;
+  /** GET /saves?status=waiting: every waiting save, in the order they become cards (starred, then oldest) */
+  listWaiting(): Promise<Save[]>;
+  /** PATCH /saves/{id} {starred}: a starred waiting save becomes a card first */
+  setStarred(id: string, starred: boolean): Promise<Save>;
   /** DELETE /saves/{id} → 204 */
   deleteSave(id: string): Promise<void>;
   /** GET /me */
@@ -317,6 +331,8 @@ const ENDPOINT_SET: Record<Endpoint, true> = {
   getSave: true,
   setNote: true,
   editCard: true,
+  listWaiting: true,
+  setStarred: true,
   deleteSave: true,
   getMe: true,
   getPreferences: true,

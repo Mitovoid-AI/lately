@@ -52,11 +52,23 @@ export function droppedMessage(codes: readonly string[]): string {
   // Anything else the server refused (BAD_REQUEST, NOT_FOUND): nothing the person can fix.
   const other = codes.length - quota - noLink - tooLong;
   const parts: string[] = [];
-  if (quota) parts.push(`${reels(quota)} you shared offline didn't save: you've used this month's free saves.`);
+  if (quota) parts.push(`${reels(quota)} you shared offline didn't save: your waiting list is full.`);
   if (noLink) parts.push(`${noLink === 1 ? "1 share had" : `${noLink} shares had`} no reel link, so nothing was saved.`);
   if (tooLong) parts.push(`${shares(tooLong)} ${tooLong === 1 ? "was" : "were"} too long to save.`);
   if (other) parts.push(`Lately couldn't save ${reels(other)} you shared offline.`);
   return parts.join(" ");
+}
+
+/**
+ * What the toast says after queued shares went through: past the month's free saves a reel is kept
+ * as waiting (#56), not lost, and the toast says which.
+ */
+export function savedMessage(made: number, waiting: number): string {
+  if (waiting === 0) return `Saved ${reels(made)} you shared offline`;
+  const wait = `${waiting === 1 ? "1 waits" : `${waiting} wait`} for next month's free saves.`;
+  return made === 0
+    ? `Kept ${reels(waiting)} you shared offline. ${waiting === 1 ? "It waits" : "They wait"} for next month's free saves.`
+    : `Saved ${reels(made + waiting)} you shared offline. ${wait}`;
 }
 
 /**
@@ -95,7 +107,8 @@ export function SaveQueueProvider({
       setQueued(r.remaining);
       if (r.saved.length) {
         refreshSaveViews(queryClient);
-        toast.show(`Saved ${reels(r.saved.length)} you shared offline`);
+        const waiting = r.saved.filter((s) => s.result.status === "waiting").length;
+        toast.show(savedMessage(r.saved.length - waiting, waiting));
         // The phone's own read of each reel, as the save sheet sends after a live save. One at a
         // time, in the background: never awaited, never fails the flush (sendDeviceHint never rejects).
         void (async () => {

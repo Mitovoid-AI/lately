@@ -82,6 +82,7 @@ export function toSave(raw: Raw): Save {
     stage: status === "pending" ? stageOf(raw.stage) : null,
     // Likewise only a partial card has a reason it could not be completed.
     fail_reason: status === "partial" ? failReasonOf(raw.fail_reason) : null,
+    starred: raw.starred === true,
   };
 }
 
@@ -289,6 +290,8 @@ export function createHttpApi(o: {
     getSave: async (id) => toDetail(await request("GET", `/saves/${seg(id)}`)),
     setNote: async (id, note) => toSave(await request("PATCH", `/saves/${seg(id)}`, { note })),
     editCard: async (id, edit) => toSave(await request("PATCH", `/saves/${seg(id)}`, edit)),
+    listWaiting: async () => listOf(await request("GET", "/saves?status=waiting")).map(toSave),
+    setStarred: async (id, starred) => toSave(await request("PATCH", `/saves/${seg(id)}`, { starred })),
     deleteSave: (id) => call("DELETE", `/saves/${seg(id)}`),
     getMe: () => request("GET", "/me"),
     getPreferences: async () => ({ ...DEFAULT_PREFERENCES, ...(await request<Partial<Preferences>>("GET", "/me/preferences")) }),

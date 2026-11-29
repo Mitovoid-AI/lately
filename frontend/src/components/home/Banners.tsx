@@ -60,6 +60,34 @@ export function QueuedBanner({ count, busy, onRetry }: { count: number; busy: bo
   );
 }
 
+/**
+ * Reels kept past this month's free saves (#56): how many, and when they become cards. Tapping it
+ * opens the Waiting list.
+ */
+export function WaitingBanner({ title, subtitle, onShow }: { title: string; subtitle: string; onShow: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Reveal>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={`${title}. ${subtitle} Show them`}
+        onPress={onShow}
+        scaleTo={0.98}
+        highlightColor={colors.raised}
+        containerClassName="mt-3"
+        className="min-h-14 flex-row items-center rounded-2xl border border-hairline bg-card py-2 pl-4 pr-2"
+      >
+        <Icon name="lock-outline" size={22} color={colors.ink2} />
+        <View className="ml-3 flex-1">
+          <Text className="font-sans-semibold text-body text-ink">{title}</Text>
+          <Text className="font-sans text-meta text-ink-2">{subtitle}</Text>
+        </View>
+        <Icon name="chevron-right" size={20} color={colors.ink3} />
+      </PressableScale>
+    </Reveal>
+  );
+}
+
 /** How few free saves left makes Home mention Pro. */
 export const QUOTA_BANNER_AT = 3;
 

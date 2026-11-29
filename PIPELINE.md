@@ -28,7 +28,11 @@ API routes, stateless worker process(es).
 
 1. Extract URL from text, strip tracking params
 2. Shortcode from URL if present (else null — `/share/` shortlinks resolve later)
-3. Check quota + rate limit (Postgres count)
+3. Check quota + rate limit (Postgres count). Past the free plan's monthly limit the
+   save is kept as `waiting` (no job, not counted; #56, migration 0020) while the user
+   has fewer than 100 waiting; past that it is refused (QUOTA_EXCEEDED). The worker's
+   sweep makes waiting saves pending when the month (or a paid plan) allows: starred
+   first, then oldest
 4. INSERT `reels` row, `status=pending`; `unique(user_id, shortcode)` → double
    share is a no-op
 5. Enqueue job `{kind: enrich, reel_id, stage: resolve}`
@@ -96,7 +100,8 @@ Hinglish handling, reranking, thumbnails, golden-set evaluation: `SEARCH.md`.
   thumbnail_path, media_status(pending|partial|ready|failed), parser_version,
   fetched_at`
 - **`reels`** (per user): `id, user_id, shortcode_key → reel_content, channel,
-  note, embedding, status(pending|enriched|partial), created_at`, plus the user's
+  note, embedding, status(pending|enriched|partial|waiting), created_at`, `starred`
+  and `caption_hint` for a waiting save (0020), plus the user's
   own `title_override` / `category_override` for the card (migration 0018, #50:
   every read uses coalesce(override, card); the shared card is never changed)
 - **`jobs` / `jobs_dead`**: as above + `stage` column

@@ -91,6 +91,8 @@ const GLYPHS = {
   share: Platform.OS === "ios" ? "share-outline" : "share-social-outline",
   shield: "shield-outline",
   "smart-display": "videocam-outline",
+  star: "star",
+  "star-border": "star-outline",
   tune: "options-outline",
   "volume-up": "volume-high-outline",
 } as const satisfies Record<string, Glyph>;

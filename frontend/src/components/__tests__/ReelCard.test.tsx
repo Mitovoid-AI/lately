@@ -6,7 +6,7 @@ import { relativeShort } from "../../lib/dates";
 import { displayLink } from "../../lib/instagram";
 import { stageLabel } from "../../lib/saveOutcome";
 import { NOW } from "../../test/fixtures";
-import { cardTitle, PENDING_TITLE, ReelCard, STALE_ACTION, STALE_LABEL } from "../ReelCard";
+import { cardTitle, PENDING_TITLE, ReelCard, STALE_ACTION, STALE_LABEL, WAITING_LABEL } from "../ReelCard";
 
 const seed = buildDemoSeed(NOW).saves;
 const byId = (id: string): Save => seed.find((s) => s.id === id)!;
@@ -122,4 +122,11 @@ describe("a card that never finished", () => {
     expect(screen.queryByText(STALE_ACTION)).toBeNull();
     expect(screen.getByRole("button").props.accessibilityHint).toBeUndefined();
   });
+});
+
+test("a waiting save (past the month's free saves) shows a lock and says it isn't a card yet", async () => {
+  const save: Save = { ...byId("s-momo"), status: "waiting", title: null, caption: "Momos under the bridge", thumbnail_url: null, category: null };
+  await render(<ReelCard save={save} now={NOW} onPress={() => {}} />);
+  expect(screen.getByText("Momos under the bridge")).toBeTruthy();
+  expect(screen.getByText(WAITING_LABEL)).toBeTruthy();
 });

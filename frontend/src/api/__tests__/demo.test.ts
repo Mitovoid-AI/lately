@@ -94,7 +94,9 @@ test("text without a reel link is BAD_URL", async () => {
 
 test("special demo links trigger each error", async () => {
   const { api } = setup();
-  const q = await rejection(api.createSave("https://www.instagram.com/reel/QUOTA/"));
+  // Past the limit a save waits (#56); WAITFULL finds the waiting list full.
+  expect(await api.createSave("https://www.instagram.com/reel/QUOTA/")).toMatchObject({ deduped: false, status: "waiting" });
+  const q = await rejection(api.createSave("https://www.instagram.com/reel/WAITFULL/"));
   expect([q.code, q.status]).toEqual(["QUOTA_EXCEEDED", 429]);
   const r = await rejection(api.createSave("https://www.instagram.com/reel/RATE/"));
   expect([r.code, r.status]).toEqual(["RATE_LIMITED", 429]);
@@ -333,11 +335,35 @@ describe("plan", () => {
     expect(await api.syncPlan()).toEqual({ plan: "free", plan_expires_at: null });
   });
 
-  test("the sample over-limit link only trips the limit on the free plan", async () => {
+  test("the sample over-limit links only trip the limit on the free plan", async () => {
     const { api } = setup();
-    expect((await rejection(api.createSave("https://www.instagram.com/reel/QUOTA/"))).code).toBe("QUOTA_EXCEEDED");
+    expect(await api.createSave("https://www.instagram.com/reel/QUOTA/")).toMatchObject({ status: "waiting" });
+    expect((await rejection(api.createSave("https://www.instagram.com/reel/WAITFULL/"))).code).toBe("QUOTA_EXCEEDED");
     api.setPlan("pro");
-    expect(await api.createSave("https://www.instagram.com/reel/QUOTA/")).toMatchObject({ deduped: false });
+    expect(await api.createSave("https://www.instagram.com/reel/WAITFULL/")).toMatchObject({ deduped: false, status: "pending" });
+  });
+
+  test("waiting saves: listed apart, starred first, not counted, never retried, and Pro makes them cards (#56)", async () => {
+    const { api, advance } = setup();
+    const before = await api.getMe();
+    const first = await api.createSave("https://www.instagram.com/reel/QUOTA/");
+    const second = await api.createSave("https://www.instagram.com/p/QUOTA/?x=2");
+    expect(first.status).toBe("waiting");
+    // Home's list has no waiting saves; the Waiting list has them, oldest first until one is starred.
+    expect((await api.listSaves()).map((s) => s.id)).not.toContain(first.reel_id);
+    const me = await api.getMe();
+    expect(me.waiting_count).toBe(1);
+    expect(me.saves_this_month).toBe(before.saves_this_month);
+    expect(second.deduped).toBe(true);
+    const listed = await api.listWaiting();
+    expect(listed.map((s) => [s.id, s.status, s.title])).toEqual([[first.reel_id, "waiting", null]]);
+    expect((await api.setStarred(first.reel_id, true)).starred).toBe(true);
+    expect((await rejection(api.retryEnrichment(first.reel_id))).code).toBe("NOT_FOUND");
+    api.setPlan("pro");
+    expect(await api.listWaiting()).toEqual([]);
+    expect((await api.getSave(first.reel_id)).status).toBe("pending");
+    advance(PENDING_MS);
+    expect((await api.getSave(first.reel_id)).status).toBe("enriched");
   });
 
   test("deleting the account drops back to the free plan", async () => {

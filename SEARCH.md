@@ -156,6 +156,8 @@ query: "manali treks"
    ├─ 3. RETRIEVE   in parallel, scoped to auth_user_id, hard filters applied
    │      ├ keyword  (tsv || note_tsv || override_tsv) → top 50
    │      ├ fuzzy    (match_text + note + own title, word_similarity) → top 20
+   │      ├ caption  (waiting saves only, #56: every query word in caption_hint,
+   │      │           plain text, no AI; weight 0.7, why "in its caption") → top 20
    │      └ meaning  (embedding <=> query_vec)  → top 50
    │
    │      The user's own title / category for a card (reels.title_override,

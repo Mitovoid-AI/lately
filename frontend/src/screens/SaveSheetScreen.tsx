@@ -36,6 +36,7 @@ import { useToast } from "../components/Toast";
 import { useNow } from "../hooks/useNow";
 import { useSaveProgress } from "../hooks/useSaves";
 import { savedAgo, shortDate } from "../lib/dates";
+import { waitingBody } from "../lib/waiting";
 import { useDevicePrefs } from "../lib/devicePrefs";
 import { haptic } from "../lib/haptics";
 import { displayLink, readInstagramLink } from "../lib/instagram";
@@ -179,7 +180,14 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
   const createSave = useCallback(
     async (t: string) => {
       try {
-        return await api.createSave(t);
+        const result = await api.createSave(t);
+        // Kept as waiting while the store already says Pro: syncing tells the server, which
+        // makes every waiting save a card at once.
+        if (result.status === "waiting" && !result.deduped && billing.proActive) {
+          await billing.syncPlan();
+          return { ...result, status: "pending" as const };
+        }
+        return result;
       } catch (e) {
         if (!(e instanceof ApiError && e.code === "QUOTA_EXCEEDED" && billing.proActive)) throw e;
         await billing.syncPlan();
@@ -268,7 +276,11 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
     queryFn: () => api.getSave(reelId as string),
     enabled: outcome?.kind === "deduped" && !!reelId,
   });
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api.getMe(), enabled: outcome?.kind === "quota" });
+  const me = useQuery({
+    queryKey: ["me"],
+    queryFn: () => api.getMe(),
+    enabled: outcome?.kind === "quota" || outcome?.kind === "waiting",
+  });
 
   // Saved: follow the card being made, step by step, for as long as the sheet is open.
   const progress = useSaveProgress(outcome?.kind === "saved" ? reelId : null, !closed);
@@ -636,22 +648,34 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
         <Button title="Close" variant="ghost" onPress={close} className="mt-1" />
       </Message>
     );
-  } else if (outcome.kind === "quota") {
+  } else if (outcome.kind === "waiting") {
+    // Past this month's free saves: the reel is kept (no card yet) and becomes one on the 1st.
     const limit = me.data?.saves_limit ?? 20;
     content = (
-      <Message icon={<StatusIcon name="lock-outline" color={colors.ink2} bg={colors.raised} />} title={`You've used all ${limit} free saves this month`}>
-        <View
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityLabel="Free saves used this month"
-          accessibilityValue={{ min: 0, max: limit, now: limit }}
-          className="mt-4 h-2 overflow-hidden rounded-full bg-raised"
-        >
-          <View className="h-2 w-full rounded-full bg-accent" />
-        </View>
-        <Text className="mt-1 self-end font-sans-semibold text-meta text-ink-2">{`${limit}/${limit}`}</Text>
+      <Message
+        icon={<StatusIcon name="lock-outline" color={colors.ink2} bg={colors.raised} />}
+        title="Kept for later"
+        body={waitingBody(limit, me.data?.resets_on)}
+      >
+        <LinkChip link={link} />
+        {/* Replaces this sheet, like the monthly-limit upsell; Pro makes every waiting reel a card. */}
+        <Button
+          title="Make it a card now with Pro"
+          onPress={() => router.replace({ pathname: "/pro", params: fromShare ? { text: savedText, from } : { text: savedText } })}
+          className="mt-5"
+        />
+        <Button title="Done" variant="ghost" onPress={close} className="mt-1" />
+      </Message>
+    );
+  } else if (outcome.kind === "quota") {
+    // Past the monthly limit with the waiting list full (100): this one was not kept.
+    const waitingLimit = me.data?.waiting_limit ?? 100;
+    content = (
+      <Message icon={<StatusIcon name="lock-outline" color={colors.ink2} bg={colors.raised} />} title="Your waiting list is full">
         <Text className="mt-2 font-sans text-body text-ink-2">
-          {me.data ? `Saves reset on ${shortDate(me.data.resets_on)}. Pro removes the monthly cap.` : "Pro removes the monthly cap."}
+          {`You've used this month's free saves and ${waitingLimit} reels are already waiting${
+            me.data ? ` for ${shortDate(me.data.resets_on)}` : ""
+          }, so this one wasn't kept. Delete some waiting reels, or get Pro to make them all cards now.`}
         </Text>
         {/* Replaces this sheet: closing the paywall goes back to where the save started. The reel
             goes along, so the paywall can save it once Pro is on. */}
@@ -660,6 +684,7 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
           onPress={() => router.replace({ pathname: "/pro", params: fromShare ? { text: savedText, from } : { text: savedText } })}
           className="mt-5"
         />
+        <Button title="See waiting reels" variant="secondary" onPress={() => leave(() => router.replace("/waiting"))} className="mt-2" />
         <Button title="Not now" variant="ghost" onPress={close} className="mt-1" />
       </Message>
     );
