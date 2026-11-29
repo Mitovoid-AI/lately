@@ -229,6 +229,9 @@ and `INFRASTRUCTURE.md` §5).
 | — | POST | `/stacks/{id}/saves` | JWT | add one save (`save_id`) or several at once (`save_ids`, ≤100, all or nothing; #51) | — |
 | — | GET | `/saves/{id}/stacks` | JWT | ids of the user's stacks holding this save (#51) | — |
 | — | POST | `/stacks/{id}/keep` | JWT | turn an auto stack (#58) into a normal one that stops filling; every Stack carries `kind` (`manual`/`auto`); removing a save from an auto stack or deleting one is remembered (`auto_stack_blocks`) | — |
+| — | GET, POST, DELETE | `/me/api-keys`, `/me/api-keys/{id}` | JWT | Pro: list / create (key shown once, ≤5 active) / revoke personal API keys (#54, migration 0022) | — |
+| — | GET | `/v1/saves`, `/v1/saves/{id}`, `/v1/search`, `/v1/stacks`, `/v1/stacks/{id}` | API key (`Bearer lately_…`) | read-only API for the key's own data; Pro only; 60 req/min, 10 searches/min per key (`docs/api-and-mcp.md`) | — |
+| — | POST | `/mcp` | API key | remote MCP server (JSON-RPC: initialize, tools/list, tools/call) with read-only tools over the same data | — |
 | — | GET, POST | `/admin/jobs/dead`, `/admin/jobs/dead/{id}/redrive` | X-Admin-Key | list dead jobs, re-queue one | — |
 | — | GET | `/healthz` | none | liveness for Fly/Cloud Run probes | — |
 

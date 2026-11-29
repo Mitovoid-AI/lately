@@ -110,19 +110,32 @@ async def rename_stack(stack_id: uuid.UUID, body: StackCreate, user: CurrentUser
     return stack
 
 
-@router.get("/{stack_id}", response_model=StackDetailOut)
-async def get_stack(stack_id: uuid.UUID, user: CurrentUser) -> StackDetailOut:
-    uid = uuid.UUID(user.id)
-    db = pool()
-    found = await _stacks(db, uid, stack_id)
+async def list_stacks_of(db: asyncpg.Pool | asyncpg.Connection,
+                         user_id: uuid.UUID) -> list[StackOut]:
+    """The user's stacks, most recently changed first (also the /v1 API and MCP, #54)."""
+    return await _stacks(db, user_id)
+
+
+async def stack_detail(db: asyncpg.Pool | asyncpg.Connection, user_id: uuid.UUID,
+                       stack_id: uuid.UUID) -> StackDetailOut | None:
+    """One of the user's stacks with its saves, newest added first; None if not theirs."""
+    found = await _stacks(db, user_id, stack_id)
     if not found:
-        raise _not_found()
+        return None
     ids = [r["reel_id"] for r in await db.fetch(
         """select ss.reel_id from public.stack_saves ss
            join public.reels r on r.id = ss.reel_id
            where ss.stack_id = $1
            order by ss.added_at desc, r.created_at desc""", stack_id)]
-    return StackDetailOut(**found[0].model_dump(), saves=await fetch_saves(db, uid, ids))
+    return StackDetailOut(**found[0].model_dump(), saves=await fetch_saves(db, user_id, ids))
+
+
+@router.get("/{stack_id}", response_model=StackDetailOut)
+async def get_stack(stack_id: uuid.UUID, user: CurrentUser) -> StackDetailOut:
+    detail = await stack_detail(pool(), uuid.UUID(user.id), stack_id)
+    if detail is None:
+        raise _not_found()
+    return detail
 
 
 @router.post("/{stack_id}/saves", status_code=204)

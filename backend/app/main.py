@@ -21,8 +21,11 @@ from .deps import close_pool, init_pool
 from .routers import admin as admin_router  # workstream A
 from .routers import billing as billing_router
 from .routers import curated as curated_router  # workstream A
+from .routers import developer as developer_router
 from .routers import instagram as instagram_router
+from .routers import mcp as mcp_router
 from .routers import me, saves
+from .routers import public_api as public_api_router
 from .routers import search as search_router
 from .routers import stacks as stacks_router  # workstream A
 from .routers import thumbnails as thumbnails_router
@@ -48,6 +51,10 @@ app.include_router(admin_router.router)
 app.include_router(billing_router.router)
 app.include_router(thumbnails_router.router)
 app.include_router(instagram_router.router)
+# Pro: personal API keys (#54): managed in the app, used by /v1 (GET only) and /mcp.
+app.include_router(developer_router.router)
+app.include_router(public_api_router.router)
+app.include_router(mcp_router.router)
 
 MAX_BODY_BYTES = 128 * 1024
 
