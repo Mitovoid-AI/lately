@@ -119,6 +119,21 @@ test("notes can be set and saves deleted", async () => {
   expect([e.code, e.status]).toEqual(["NOT_FOUND", 404]);
 });
 
+test("a card's title and category can be the person's own, and emptying them brings the card's back", async () => {
+  const { api } = setup();
+  const momo = (await api.listSaves()).find((s) => s.title === MOMO)!;
+  const edited = await api.editCard(momo.id, { title: "Date night momos", category: "Watch Later" });
+  expect([edited.title, edited.category]).toEqual(["Date night momos", "Watch Later"]);
+  expect((await api.getSave(momo.id)).title).toBe("Date night momos");
+  // Lists, categories and search use them.
+  expect((await api.listSaves({ category: "Watch Later" })).map((s) => s.id)).toContain(momo.id);
+  expect((await api.search("date night")).map((h) => h.save.id)).toContain(momo.id);
+  // Only what was sent changes; an empty title and a null category bring back the card's own.
+  expect((await api.editCard(momo.id, { title: "  " })).category).toBe("Watch Later");
+  const back = await api.editCard(momo.id, { category: null });
+  expect([back.title, back.category]).toEqual([MOMO, momo.category]);
+});
+
 test("getMe reports limit, reset date and totals", async () => {
   const { api } = setup();
   const me = await api.getMe();

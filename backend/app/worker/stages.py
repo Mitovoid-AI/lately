@@ -628,12 +628,14 @@ async def _total_metric(db: asyncpg.Pool, reel_id: Any, outcome: str) -> None:
 
 @stage("embed")
 async def embed(db: asyncpg.Pool, job: dict[str, Any]) -> None:
-    """Per-user embedding = card + the user's note → reels.embedding."""
+    """Per-user embedding = card (with the user's own title, if they set one) + the
+    user's note → reels.embedding."""
     started = time.monotonic()
     rt = runtime()
     reel_id = job["payload"]["reel_id"]
     row = await db.fetchrow(
-        """select r.note, rc.title, rc.summary, rc.likely_queries, rc.tags, rc.entity_names,
+        """select r.note, coalesce(r.title_override, rc.title) as title, rc.summary,
+                  rc.likely_queries, rc.tags, rc.entity_names,
                   rc.visual_description
            from public.reels r
            left join public.reel_content rc on rc.shortcode = r.shortcode_key

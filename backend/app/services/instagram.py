@@ -51,7 +51,7 @@ _CODE_RE = re.compile(r"(?<![A-Za-z0-9_/-])LATELY-([A-Za-z0-9]{6})(?![A-Za-z0-9_
                       re.IGNORECASE)
 
 NOTE_WINDOW_MINUTES = 5
-NOTE_MAX_CHARS = 500  # the same cap as PATCH /saves/{id} (models.NoteRequest)
+NOTE_MAX_CHARS = 500  # the same cap as PATCH /saves/{id} (models.SaveEditRequest)
 CONNECT_PROMPT_EVERY_S = 3600.0
 REPLY_TIMEOUT_S = 10.0
 REPLY_MAX_BYTES = 1000  # Instagram's limit for a text message
@@ -309,7 +309,7 @@ on conflict (mid) do nothing
 returning mid
 """
 
-# The same embed job PATCH /saves/{id} queues (routers/saves.py set_note).
+# The same embed job PATCH /saves/{id} queues (routers/saves.py edit_save).
 _EMBED_JOB_SQL = """
 insert into public.jobs (kind, payload, stage)
 select 'embed', jsonb_build_object('reel_id', $1::uuid), 'embed'

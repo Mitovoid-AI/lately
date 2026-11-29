@@ -17,12 +17,13 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ApiError, type FailReason, type Save, type SaveDetail } from "../api/contract";
+import { ApiError, type CardEdit, type FailReason, type Save, type SaveDetail } from "../api/contract";
 import { useApi } from "../api/index";
 import { Button } from "../components/Button";
 import { CategoryPill } from "../components/Chip";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ActionBar, type PrimaryAction } from "../components/detail/ActionBar";
+import { CardEditForm } from "../components/detail/CardEditForm";
 import { FactChips } from "../components/detail/FactChips";
 import { deriveFacts, mapsUrl, stepsBeyondFacts } from "../components/detail/facts";
 import { NoteBlock } from "../components/detail/NoteBlock";
@@ -58,6 +59,8 @@ import { refreshSaveViews } from "../lib/queryClient";
 // Expanding the caption: the text dissolves in.
 const CAPTION_IN = FadeIn.duration(DURATION.enter).easing(EASE_OUT);
 const CAPTION_OUT = FadeOut.duration(DURATION.exit);
+// The More menu turning into the edit form: the form dissolves in while the sheet eases to fit.
+const MODE_IN = FadeIn.duration(DURATION.state);
 
 /** A section heading in display type ("Tips", "Places"). */
 function SectionTitle({ children }: { children: string }) {
@@ -278,6 +281,8 @@ export function CardDetailScreen() {
   const now = useNow();
   const readingStyle = useReadingStyle();
   const [menuOpen, setMenuOpen] = useState(false);
+  // More → Edit title & category: the menu turns into the edit form.
+  const [editingCard, setEditingCard] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -329,6 +334,17 @@ export function CardDetailScreen() {
     queryClient.invalidateQueries({ queryKey: ["search"] });
     queryClient.invalidateQueries({ queryKey: ["stack"] });
     queryClient.invalidateQueries({ queryKey: ["curated"] });
+  }
+
+  async function saveEdit(edit: CardEdit) {
+    const updated = await api.editCard(id, edit);
+    haptic.success();
+    queryClient.setQueryData<SaveDetail>(["save", id], (old) =>
+      old ? { ...old, title: updated.title, category: updated.category } : old,
+    );
+    void refreshSaveViews(queryClient);
+    setMenuOpen(false);
+    toast.show("Changes saved");
   }
 
   async function retry() {
@@ -625,7 +641,16 @@ export function CardDetailScreen() {
   return (
     <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
       <TopBar onBack={back} title={card ? cardTitle(card) : undefined} titleFrom={titleFrom} scrollY={scrollY}>
-        {card ? <IconButton icon="more-vert" label="More" onPress={() => setMenuOpen(true)} /> : null}
+        {card ? (
+          <IconButton
+            icon="more-vert"
+            label="More"
+            onPress={() => {
+              setEditingCard(false);
+              setMenuOpen(true);
+            }}
+          />
+        ) : null}
       </TopBar>
       <Animated.ScrollView
         ref={scrollRef}
@@ -646,9 +671,26 @@ export function CardDetailScreen() {
         />
       ) : null}
 
-      <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)}>
-        {card ? (
+      <Sheet visible={menuOpen} fluid onClose={() => setMenuOpen(false)}>
+        {card && editingCard ? (
+          <Animated.View key="edit" entering={MODE_IN}>
+            <CardEditForm card={card} onSave={saveEdit} />
+          </Animated.View>
+        ) : card ? (
           <View className="pb-2">
+            {card.status !== "pending" ? (
+              // A card still being made has no title or category of its own yet to correct.
+              <PressableScale
+                accessibilityRole="button"
+                onPress={() => setEditingCard(true)}
+                scaleTo={1}
+                highlightColor={colors.raised}
+                className="-mx-2 min-h-12 flex-row items-center rounded-xl px-2 py-2"
+              >
+                <Icon name="edit" size={22} color={colors.ink} />
+                <Text className="ml-3 font-sans-medium text-body text-ink">Edit title & category</Text>
+              </PressableScale>
+            ) : null}
             <PressableScale
               accessibilityRole="button"
               onPress={() => {

@@ -50,6 +50,9 @@ export const IMAGES = {
 /** Seeded saves can carry a separate, larger hero image for the detail screen. */
 export interface DemoSave extends SaveDetail {
   hero_url?: string;
+  /** The person's own title and category (PATCH /saves/{id}); they win over the card's own. */
+  title_override?: string | null;
+  category_override?: Category | null;
   /** When a pending save turns into a card (ms epoch). */
   ready_at?: number;
 }

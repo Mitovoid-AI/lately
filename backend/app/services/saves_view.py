@@ -71,11 +71,16 @@ class SaveDetailOut(SaveOut):
     media_status: Literal["pending", "partial", "ready", "failed"]
 
 
-SAVE_COLUMNS = """
+# The user's own correction of a card's title / category (migration 0018) wins over the
+# shared card's. Every read of a save's title or category goes through these.
+EFFECTIVE_TITLE = "coalesce(r.title_override, rc.title)"
+EFFECTIVE_CATEGORY = "coalesce(r.category_override, rc.category)"
+
+SAVE_COLUMNS = f"""
   r.id, r.source_url, coalesce(r.shortcode_key, r.shortcode) as shortcode, r.status, r.note,
   r.created_at, r.source_channel,
   coalesce(rc.thumbnail_path, r.thumbnail_path) as thumbnail_path,
-  rc.title, rc.caption, rc.category, rc.creator_handle,
+  {EFFECTIVE_TITLE} as title, rc.caption, {EFFECTIVE_CATEGORY} as category, rc.creator_handle,
   rc.summary, rc.steps, rc.tags, rc.entities, coalesce(rc.media_status, 'pending') as media_status,
   case when r.status = 'pending' then (
     select j.stage from public.jobs j

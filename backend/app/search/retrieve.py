@@ -9,7 +9,8 @@ wait on the query embedding: `lexical_rows` runs while the embedding is in
 flight, `meaning_rows` runs once the vector arrives (or not at all), and
 `fuse` merges them with the same weights the single-statement SQL used.
 Hard filters (category chip, saved_after / saved_before) are in the shared
-`mine` CTE, so every leg obeys them. Every statement is scoped to
+`mine` CTE, so every leg obeys them. The user's own title / category for a card
+(migration 0018) are searched and filtered on like the card's own. Every statement is scoped to
 `auth_user_id = $1`.
 """
 
@@ -25,7 +26,7 @@ from uuid import UUID
 
 import asyncpg
 
-from ..services.saves_view import TRUSTED_CARD
+from ..services.saves_view import EFFECTIVE_CATEGORY, TRUSTED_CARD
 from .embed import to_pgvector
 from .query import ParsedQuery
 
@@ -62,11 +63,12 @@ class LegRow:
 # Someone else's device card is not joined (saves_view.TRUSTED_CARD): no card yet.
 _MINE = """
 mine as (
-  select r.id, r.created_at, rc.category, rc.entity_names{extra}
+  select r.id, r.created_at, """ + EFFECTIVE_CATEGORY + """ as category, rc.entity_names{extra}
   from public.reels r
   left join public.reel_content rc on rc.shortcode = r.shortcode_key and """ + TRUSTED_CARD + """
   where r.auth_user_id = $1
-    and ($2::jsonb->>'category' is null or rc.category = $2::jsonb->>'category')
+    and ($2::jsonb->>'category' is null
+         or """ + EFFECTIVE_CATEGORY + """ = $2::jsonb->>'category')
     and ($2::jsonb->>'saved_after' is null
          or r.created_at >= ($2::jsonb->>'saved_after')::timestamptz)
     and ($2::jsonb->>'saved_before' is null
@@ -79,8 +81,10 @@ with q as (
   select websearch_to_tsquery('english', $3) as tq
 ),
 {_MINE.format(extra=''',
-         coalesce(rc.tsv, ''::tsvector) || coalesce(r.note_tsv, ''::tsvector) as doc,
-         coalesce(rc.match_text, '') || ' ' || coalesce(r.note, '')          as match_text''')},
+         coalesce(rc.tsv, ''::tsvector) || coalesce(r.note_tsv, ''::tsvector)
+           || coalesce(r.override_tsv, ''::tsvector)                      as doc,
+         coalesce(rc.match_text, '') || ' ' || coalesce(r.note, '')
+           || ' ' || coalesce(r.title_override, '')                       as match_text''')},
 kw as (
   select m.id, row_number() over (order by ts_rank_cd(m.doc, q.tq) desc, m.created_at desc) as rk
   from mine m, q

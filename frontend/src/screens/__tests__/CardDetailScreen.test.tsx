@@ -144,6 +144,46 @@ test("the note can be edited, and the action bar steps aside while the keyboard 
   expect(screen.getByLabelText("Share")).toBeTruthy();
 });
 
+test("More → Edit title & category saves the person's own title and category", async () => {
+  const api = demoApi();
+  const editCard = jest.spyOn(api, "editCard");
+  await open("s-momo", api);
+  await screen.findByText(MOMO.title!);
+  await fireEvent.press(screen.getByLabelText("More"));
+  await fireEvent.press(screen.getByText("Edit title & category"));
+  expect(screen.getByText("Only you see these changes.")).toBeTruthy();
+  // Nothing changed yet: Save is off.
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  await fireEvent.changeText(screen.getByDisplayValue(MOMO.title!), "Date night momos");
+  await fireEvent.press(screen.getByRole("button", { name: "Watch Later" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+  expect(editCard).toHaveBeenCalledWith("s-momo", { title: "Date night momos", category: "Watch Later" });
+  expect(await screen.findByText("Changes saved")).toBeTruthy();
+  expect((await screen.findAllByText("Date night momos")).length).toBeGreaterThan(0);
+  expect(screen.getByText("Watch Later")).toBeTruthy();
+});
+
+test("Edit title & category sends only what changed, and says so when it fails", async () => {
+  const api = { ...demoApi(), editCard: jest.fn(async () => Promise.reject(new Error("down"))) };
+  await open("s-momo", api);
+  await screen.findByText(MOMO.title!);
+  await fireEvent.press(screen.getByLabelText("More"));
+  await fireEvent.press(screen.getByText("Edit title & category"));
+  await fireEvent.changeText(screen.getByDisplayValue(MOMO.title!), "Momos");
+  await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+  expect(api.editCard).toHaveBeenCalledWith("s-momo", { title: "Momos" });
+  expect(await screen.findByText("Couldn't save your changes. Try again.")).toBeTruthy();
+});
+
+test("a card still being made offers no edit", async () => {
+  const api = demoApi();
+  const { reel_id } = await api.createSave("https://www.instagram.com/reel/EDITPEND/");
+  await open(reel_id, api);
+  await fireEvent.press(await screen.findByLabelText("More"));
+  expect(screen.getByText("Delete")).toBeTruthy();
+  expect(screen.queryByText("Edit title & category")).toBeNull();
+});
+
 test("delete asks first, then removes the card and goes back", async () => {
   const api = demoApi();
   const deleteSave = jest.spyOn(api, "deleteSave");

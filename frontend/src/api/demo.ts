@@ -139,6 +139,9 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
     }
     const detail: SaveDetail = {
       ...toSave(s),
+      // The person's own title and category win over the card's, as on the server.
+      title: s.title_override ?? s.title,
+      category: s.category_override ?? s.category,
       summary: s.summary,
       steps: s.steps,
       tags: s.tags,
@@ -265,6 +268,17 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
       await wait();
       const s = find(id);
       s.note = note;
+      return toSave(present(s));
+    },
+
+    async editCard(id, edit) {
+      await wait();
+      const s = find(id);
+      if (edit.category !== undefined && edit.category !== null && !CATEGORIES.includes(edit.category)) {
+        throw new ApiError("BAD_REQUEST", 422, "Unknown category.");
+      }
+      if (edit.title !== undefined) s.title_override = edit.title.trim() || null;
+      if (edit.category !== undefined) s.category_override = edit.category;
       return toSave(present(s));
     },
 

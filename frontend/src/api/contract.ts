@@ -73,6 +73,17 @@ export interface SaveDetail extends Save {
   media_status: "pending" | "partial" | "ready" | "failed";
 }
 
+/**
+ * PATCH /saves/{id} {title, category}: the person's own title and category for a card. Only
+ * this person sees them (the card stays as it is for anyone else who saved the reel), and search
+ * uses them. A field left out is unchanged; an empty title or a null category brings back the
+ * card's own.
+ */
+export interface CardEdit {
+  title?: string;
+  category?: Category | null;
+}
+
 export interface SaveResult {
   reel_id: string;
   deduped: boolean;
@@ -233,6 +244,8 @@ export interface LatelyApi {
   getSave(id: string): Promise<SaveDetail>;
   /** PATCH /saves/{id} {note} */
   setNote(id: string, note: string): Promise<Save>;
+  /** PATCH /saves/{id} {title, category}: the person's own title and category for the card */
+  editCard(id: string, edit: CardEdit): Promise<Save>;
   /** DELETE /saves/{id} → 204 */
   deleteSave(id: string): Promise<void>;
   /** GET /me */
@@ -299,6 +312,7 @@ const ENDPOINT_SET: Record<Endpoint, true> = {
   listCategories: true,
   getSave: true,
   setNote: true,
+  editCard: true,
   deleteSave: true,
   getMe: true,
   getPreferences: true,

@@ -216,7 +216,7 @@ and `INFRASTRUCTURE.md` §5).
 |---|---|---|---|---|---|
 | 1 | POST | `/saves` | JWT | CATCH: extract URL, strip tracking, quota+rate check (Postgres), insert `pending`, enqueue `{kind: enrich, stage: resolve}`, return 201 | `reels.ts saveReel` + `api/save` |
 | 1 | GET | `/saves` | JWT | list w/ keyset pagination (`before` cursor) | `reels.ts listReels` |
-| 1 | PATCH | `/saves/{id}` | JWT | attach the "why?" note (follow-up, skippable) | — |
+| 1 | PATCH | `/saves/{id}` | JWT | attach the "why?" note (follow-up, skippable); the user's own `title` / `category` for the card (#50, migration 0018; blank/null clears) | — |
 | 2 | POST | `/retries/{reel_id}` | JWT | re-enqueue enrichment from FETCH | `api/retry` |
 | 3 | GET | `/search?q=` | JWT | hybrid FTS + pgvector search | — |
 | 3 | GET | `/me` | JWT | profile + quota state | — |

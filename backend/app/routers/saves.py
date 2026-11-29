@@ -27,7 +27,7 @@ from ..enrich.device import hint_is_useful, sanitize_hint
 from ..models import (
     CategoryCountOut,
     DeviceHintRequest,
-    NoteRequest,
+    SaveEditRequest,
     SaveRequest,
     SaveResponse,
     api_error,
@@ -35,6 +35,7 @@ from ..models import (
 from ..services import jobs as jobs_service
 from ..services.saves_view import (
     CATEGORIES,
+    EFFECTIVE_CATEGORY,
     SAVE_COLUMNS,
     SAVE_FROM,
     TRUSTED_CARD,
@@ -115,7 +116,7 @@ async def list_saves(
         select {SAVE_COLUMNS} {SAVE_FROM}
         where r.auth_user_id = $1
           and ($2::timestamptz is null or r.created_at < $2)
-          and ($4::text is null or rc.category = $4)
+          and ($4::text is null or {EFFECTIVE_CATEGORY} = $4)
         order by r.created_at desc
         limit $3
         """,
@@ -131,16 +132,17 @@ async def list_saves(
 @router.get("/categories", response_model=list[CategoryCountOut])
 async def list_categories(user: CurrentUser) -> list[CategoryCountOut]:
     """The user's categories with how many saves each has, most used first. Only
-    the app's categories on cards trusted for this user (a save without one, or
-    with someone else's device card, has no category)."""
+    the app's categories: the user's own correction (migration 0018), else the
+    category of a card trusted for this user (a save without one, or with someone
+    else's device card, has no category)."""
     rows = await pool().fetch(
         f"""
-        select rc.category, count(*) as n
+        select {EFFECTIVE_CATEGORY} as category, count(*) as n
         from public.reels r
-        join public.reel_content rc on rc.shortcode = r.shortcode_key and {TRUSTED_CARD}
-        where r.auth_user_id = $1 and rc.category = any($2::text[])
-        group by rc.category
-        order by n desc, rc.category
+        left join public.reel_content rc on rc.shortcode = r.shortcode_key and {TRUSTED_CARD}
+        where r.auth_user_id = $1 and {EFFECTIVE_CATEGORY} = any($2::text[])
+        group by 1
+        order by n desc, 1
         """,
         uuid.UUID(user.id),
         list(CATEGORIES),
@@ -156,23 +158,33 @@ async def get_save(save_id: uuid.UUID, user: CurrentUser) -> SaveDetailOut:
     return detail
 
 
-@router.patch("/{save_id}", response_model=SaveOut)
-async def set_note(save_id: uuid.UUID, body: NoteRequest, user: CurrentUser) -> SaveOut:
-    """Attach (or clear, with a blank note) the "why?" note.
+# PATCH field → the reels column it writes (fixed names: never built from input).
+_EDIT_COLUMNS = {"note": "note", "title": "title_override", "category": "category_override"}
 
-    The note is part of the save's embedding, so an enriched card gets an
-    `embed` job (worker side: the enrichment workstream). A pending or partial
-    save is embedded when its enrichment finishes, so it needs none.
+
+@router.patch("/{save_id}", response_model=SaveOut)
+async def edit_save(save_id: uuid.UUID, body: SaveEditRequest, user: CurrentUser) -> SaveOut:
+    """Attach (or clear, with a blank note) the "why?" note, and/or set the
+    user's own title and category for this card (#50; a blank title or a null
+    category clears them, and the card's own show again). Only the fields sent
+    change. The shared card is never touched: other savers keep the AI's.
+
+    The note and the title are part of the save's embedding, so an enriched or
+    partial card gets an `embed` job. A pending save is embedded when its
+    enrichment finishes, so it needs none.
     """
     uid = uuid.UUID(user.id)
+    fields = [f for f in _EDIT_COLUMNS if f in body.model_fields_set]
+    values = [getattr(body, f) or None for f in fields]
+    sets = ", ".join(f"{_EDIT_COLUMNS[f]} = ${i}" for i, f in enumerate(fields, start=3))
     async with pool().acquire() as con, con.transaction():
         status = await con.fetchval(
-            "update public.reels set note = $3 where id = $1 and auth_user_id = $2 "
+            f"update public.reels set {sets} where id = $1 and auth_user_id = $2 "
             "returning status",
-            save_id, uid, body.note or None)
+            save_id, uid, *values)
         if status is None:
             raise _not_found()
-        if status in ("enriched", "partial"):
+        if status in ("enriched", "partial") and {"note", "title"} & set(fields):
             await con.execute(
                 """
                 insert into public.jobs (kind, payload, stage)

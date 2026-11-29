@@ -288,6 +288,7 @@ export function createHttpApi(o: {
       }),
     getSave: async (id) => toDetail(await request("GET", `/saves/${seg(id)}`)),
     setNote: async (id, note) => toSave(await request("PATCH", `/saves/${seg(id)}`, { note })),
+    editCard: async (id, edit) => toSave(await request("PATCH", `/saves/${seg(id)}`, edit)),
     deleteSave: (id) => call("DELETE", `/saves/${seg(id)}`),
     getMe: () => request("GET", "/me"),
     getPreferences: async () => ({ ...DEFAULT_PREFERENCES, ...(await request<Partial<Preferences>>("GET", "/me/preferences")) }),

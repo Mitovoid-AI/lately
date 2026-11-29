@@ -189,6 +189,14 @@ test("every contract call hits its path and method", async () => {
   const cases: [string, (api: Api) => Promise<unknown>, string, string, unknown?, Reply?][] = [
     ["getSave", (a) => a.getSave("r 1"), "GET", "/saves/r%201", undefined, { status: 200, body: SAVE }],
     ["setNote", (a) => a.setNote("r1", "hi"), "PATCH", "/saves/r1", { note: "hi" }, { status: 200, body: SAVE }],
+    [
+      "editCard",
+      (a) => a.editCard("r1", { title: "Mine", category: "Fitness" }),
+      "PATCH",
+      "/saves/r1",
+      { title: "Mine", category: "Fitness" },
+      { status: 200, body: SAVE },
+    ],
     ["deleteSave", (a) => a.deleteSave("r1"), "DELETE", "/saves/r1", undefined, { status: 204 }],
     ["getMe", (a) => a.getMe(), "GET", "/me"],
     ["getPreferences", (a) => a.getPreferences(), "GET", "/me/preferences"],

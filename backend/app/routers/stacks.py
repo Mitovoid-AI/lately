@@ -1,6 +1,7 @@
 """Stacks router — user-made collections of saves (contract Stack / StackDetail).
 
-A stack's `category` is the most common category among its saves (ties go to
+A stack's `category` is the most common category among its saves (the user's own
+correction where they made one) (ties go to
 the alphabetically first; null when none has one), `cover_urls` are up to four
 thumbnails of the most recently added saves, and `updated_at` is the last
 membership change (bumped by a trigger, migration 0006).
@@ -15,20 +16,26 @@ from fastapi import APIRouter, HTTPException, Response
 
 from ..deps import CurrentUser, pool
 from ..models import StackAdd, StackCreate, StackDetailOut, StackOut, api_error
-from ..services.saves_view import CATEGORIES, TRUSTED_CARD, fetch_saves, thumbnail_url
+from ..services.saves_view import (
+    CATEGORIES,
+    EFFECTIVE_CATEGORY,
+    TRUSTED_CARD,
+    fetch_saves,
+    thumbnail_url,
+)
 
 router = APIRouter(prefix="/stacks", tags=["stacks"])
 
 _STACKS_SQL = f"""
 select s.id, s.name, s.updated_at,
   (select count(*) from public.stack_saves ss where ss.stack_id = s.id) as save_count,
-  (select rc.category
+  (select {EFFECTIVE_CATEGORY}
      from public.stack_saves ss
      join public.reels r on r.id = ss.reel_id
-     join public.reel_content rc on rc.shortcode = r.shortcode_key and {TRUSTED_CARD}
-    where ss.stack_id = s.id and rc.category = any($2::text[])
-    group by rc.category
-    order by count(*) desc, rc.category
+     left join public.reel_content rc on rc.shortcode = r.shortcode_key and {TRUSTED_CARD}
+    where ss.stack_id = s.id and {EFFECTIVE_CATEGORY} = any($2::text[])
+    group by 1
+    order by count(*) desc, 1
     limit 1) as category,
   array(select coalesce(rc.thumbnail_path, r.thumbnail_path)
           from public.stack_saves ss

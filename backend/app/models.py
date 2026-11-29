@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
-from .services.saves_view import SaveOut
+from .services.saves_view import CATEGORIES, SaveOut
 from .services.text import clean_text
 
 
@@ -52,15 +52,32 @@ class ReelOut(BaseModel):
     created_at: datetime
 
 
-class NoteRequest(BaseModel):
-    """The follow-up "why?" note (PIPELINE.md §3 step 6). Skippable; blank clears it."""
+class SaveEditRequest(BaseModel):
+    """PATCH /saves/{id}: the follow-up "why?" note (PIPELINE.md §3 step 6), and the
+    user's own title and category for the card (#50). Send any of them; a field
+    left out is unchanged. A blank note or title, or a null category, clears it."""
 
-    note: str = Field(max_length=500)
+    note: str | None = Field(default=None, max_length=500)
+    title: str | None = Field(default=None, max_length=200)
+    category: str | None = None
 
-    @field_validator("note")
+    @field_validator("note", "title")
     @classmethod
-    def _strip(cls, v: str) -> str:
-        return clean_text(v).strip()
+    def _strip(cls, v: str | None) -> str | None:
+        return None if v is None else clean_text(v).strip()
+
+    @field_validator("category")
+    @classmethod
+    def _known_category(cls, v: str | None) -> str | None:
+        if v is not None and v not in CATEGORIES:
+            raise ValueError("unknown category")
+        return v
+
+    @model_validator(mode="after")
+    def _something(self) -> "SaveEditRequest":
+        if not self.model_fields_set & {"note", "title", "category"}:
+            raise ValueError("send a note, a title or a category")
+        return self
 
 
 class DeviceHintRequest(BaseModel):

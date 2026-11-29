@@ -154,9 +154,14 @@ query: "manali treks"
    │                previous attempt had low confidence. Cached by normalized query.
    │
    ├─ 3. RETRIEVE   in parallel, scoped to auth_user_id, hard filters applied
-   │      ├ keyword  (tsv || note_tsv)          → top 50
-   │      ├ fuzzy    (match_text, word_similarity) → top 20
+   │      ├ keyword  (tsv || note_tsv || override_tsv) → top 50
+   │      ├ fuzzy    (match_text + note + own title, word_similarity) → top 20
    │      └ meaning  (embedding <=> query_vec)  → top 50
+   │
+   │      The user's own title / category for a card (reels.title_override,
+   │      category_override, migration 0018) count like the card's own: the
+   │      category chip and hint use coalesce(override, card), and the own
+   │      title is in the embedding text.
    │
    ├─ 4. FUSE       reciprocal rank fusion, k=60
    │                weights: keyword 1.0 · meaning 1.0 · fuzzy 0.7
