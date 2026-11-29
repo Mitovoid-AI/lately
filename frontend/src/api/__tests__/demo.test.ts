@@ -163,6 +163,20 @@ test("stacks: seeded, created, and added to", async () => {
   expect(detail.save_count).toBe(1);
 });
 
+test("stacks: several saves at once, all or nothing, and which stacks hold a save", async () => {
+  const { api } = setup();
+  const trip = await api.createStack("Trip");
+  const [a, b, c] = await api.listSaves({ limit: 3 });
+  await api.addToStack(trip.id, c.id);
+  await api.addManyToStack(trip.id, [a.id, b.id, c.id, a.id]);
+  expect((await api.getStack(trip.id)).saves.map((s) => s.id)).toEqual([a.id, b.id, c.id]);
+  const e = await rejection(api.addManyToStack(trip.id, [a.id, "nope"]));
+  expect(e.code).toBe("NOT_FOUND");
+  expect((await api.getStack(trip.id)).save_count).toBe(3);
+  expect(await api.stacksWithSave(a.id)).toContain(trip.id);
+  expect(await api.stacksWithSave("s-github")).toEqual(expect.arrayContaining(["st-jobs", "st-dev"]));
+});
+
 test("search ranks the momo card first for 'momo'", async () => {
   const { api } = setup();
   const momo = (await api.listSaves()).find((s) => s.title === MOMO)!;

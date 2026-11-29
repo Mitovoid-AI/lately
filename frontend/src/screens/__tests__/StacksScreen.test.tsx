@@ -81,7 +81,46 @@ test("an empty stack says how to add to it", async () => {
   const trip = await api.createStack("Trip");
   mockParams = { id: trip.id };
   await renderWithProviders(<StackDetailScreen />, { api });
-  expect(await screen.findByText("No saves here yet. Open a card and tap Add to stack.")).toBeTruthy();
+  expect(await screen.findByText("No saves here yet. Add some from your saves, or open a card and tap Add to stack.")).toBeTruthy();
+  // The header's + and the empty state's button both open Add saves.
+  expect(screen.getAllByRole("button", { name: "Add saves" })).toHaveLength(2);
+});
+
+test("Add saves puts several saves into the stack at once, leaving out those already in it (#51)", async () => {
+  mockParams = { id: "st-cafes" };
+  const api = demoApi();
+  const addMany = jest.spyOn(api, "addManyToStack");
+  await renderWithProviders(<StackDetailScreen />, { api });
+  await screen.findByText("Hole-in-the-wall momo spot in Jackson Heights");
+  await fireEvent.press(screen.getByLabelText("Add saves"));
+  expect(await screen.findByText("To Food and coffee")).toBeTruthy();
+  // Saves already in the stack are not offered; nothing picked yet keeps the button off.
+  expect(screen.queryByRole("checkbox", { name: "Hole-in-the-wall momo spot in Jackson Heights" })).toBeNull();
+  const boxes = await screen.findAllByRole("checkbox");
+  expect(boxes.length).toBeGreaterThanOrEqual(2);
+  // The sheet's own button (the last one) stays off until something is picked.
+  expect(screen.getAllByRole("button", { name: "Add saves" }).at(-1)).toBeDisabled();
+  await fireEvent.press(boxes[1]);
+  await fireEvent.press(boxes[0]);
+  expect(boxes[0]).toBeChecked();
+  await fireEvent.press(screen.getByRole("button", { name: "Add 2 saves" }));
+  expect(addMany).toHaveBeenCalledTimes(1);
+  expect(addMany.mock.calls[0][0]).toBe("st-cafes");
+  expect(addMany.mock.calls[0][1]).toHaveLength(2);
+  expect(await screen.findByText("Added 2 saves to Food and coffee")).toBeTruthy();
+  expect(await screen.findByText("6 saves")).toBeTruthy();
+});
+
+test("Add saves says so when adding fails", async () => {
+  mockParams = { id: "st-cafes" };
+  const api = { ...demoApi(), addManyToStack: jest.fn(async () => Promise.reject(new Error("down"))) };
+  await renderWithProviders(<StackDetailScreen />, { api });
+  await screen.findByText("Hole-in-the-wall momo spot in Jackson Heights");
+  await fireEvent.press(screen.getByLabelText("Add saves"));
+  const boxes = await screen.findAllByRole("checkbox");
+  await fireEvent.press(boxes[0]);
+  await fireEvent.press(screen.getByRole("button", { name: "Add 1 save" }));
+  expect(await screen.findByText("Couldn't add them. Try again.")).toBeTruthy();
 });
 
 test("a failed stacks load shows an error with retry", async () => {

@@ -127,17 +127,24 @@ async def get_stack(stack_id: uuid.UUID, user: CurrentUser) -> StackDetailOut:
 
 @router.post("/{stack_id}/saves", status_code=204)
 async def add_to_stack(stack_id: uuid.UUID, body: StackAdd, user: CurrentUser) -> Response:
-    """Idempotent: adding a save that is already in the stack changes nothing."""
+    """Add one save, or several at once (`save_ids`, the stack's "Add saves" picker).
+    Idempotent: a save that is already in the stack changes nothing. All or nothing:
+    if any of them is not the user's save, none is added (404)."""
     uid = uuid.UUID(user.id)
+    ids = body.ids
     async with pool().acquire() as con, con.transaction():
         await _own_stack(con, uid, stack_id)
-        if not await con.fetchval(
-                "select exists (select 1 from public.reels where id = $1 and auth_user_id = $2)",
-                body.save_id, uid):
+        owned = await con.fetchval(
+            "select count(*) from public.reels where id = any($1::uuid[]) and auth_user_id = $2",
+            ids, uid)
+        if owned != len(ids):
             raise _not_found("Save")
+        # Added in the order given, the first one newest (the stack lists newest first).
         await con.execute(
-            "insert into public.stack_saves (stack_id, reel_id) values ($1, $2) "
-            "on conflict do nothing", stack_id, body.save_id)
+            """insert into public.stack_saves (stack_id, reel_id, added_at)
+               select $1, x.id, now() - (x.n * interval '1 millisecond')
+               from unnest($2::uuid[]) with ordinality as x(id, n)
+               on conflict do nothing""", stack_id, ids)
     return Response(status_code=204)
 
 

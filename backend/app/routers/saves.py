@@ -162,6 +162,23 @@ async def get_save(save_id: uuid.UUID, user: CurrentUser) -> SaveDetailOut:
 _EDIT_COLUMNS = {"note": "note", "title": "title_override", "category": "category_override"}
 
 
+@router.get("/{save_id}/stacks", response_model=list[uuid.UUID])
+async def save_stacks(save_id: uuid.UUID, user: CurrentUser) -> list[uuid.UUID]:
+    """The ids of the user's stacks that hold this save (the check marks in the app's
+    "Add to stack" sheet, #51). 404 when the save isn't the user's."""
+    uid = uuid.UUID(user.id)
+    db = pool()
+    if not await db.fetchval(
+            "select exists (select 1 from public.reels where id = $1 and auth_user_id = $2)",
+            save_id, uid):
+        raise _not_found()
+    return [r["stack_id"] for r in await db.fetch(
+        """select ss.stack_id from public.stack_saves ss
+           join public.stacks s on s.id = ss.stack_id
+           where ss.reel_id = $1 and s.auth_user_id = $2
+           order by ss.added_at desc""", save_id, uid)]
+
+
 @router.patch("/{save_id}", response_model=SaveOut)
 async def edit_save(save_id: uuid.UUID, body: SaveEditRequest, user: CurrentUser) -> SaveOut:
     """Attach (or clear, with a blank note) the "why?" note, and/or set the

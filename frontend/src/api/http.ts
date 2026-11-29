@@ -302,6 +302,9 @@ export function createHttpApi(o: {
     renameStack: async (id, name) => toStack(await request("PATCH", `/stacks/${seg(id)}`, { name })),
     getStack: async (id) => toStackDetail(await request("GET", `/stacks/${seg(id)}`)),
     addToStack: (stackId, saveId) => call("POST", `/stacks/${seg(stackId)}/saves`, { save_id: saveId }),
+    addManyToStack: (stackId, saveIds) => call("POST", `/stacks/${seg(stackId)}/saves`, { save_ids: saveIds }),
+    stacksWithSave: async (saveId) =>
+      ((await request<unknown>("GET", `/saves/${seg(saveId)}/stacks`)) as unknown[] | undefined)?.map(String) ?? [],
     removeFromStack: (stackId, saveId) => call("DELETE", `/stacks/${seg(stackId)}/saves/${seg(saveId)}`),
     deleteStack: (id) => call("DELETE", `/stacks/${seg(id)}`),
     getCurated: async () => toCurated((await request<Raw>("GET", "/curated")) ?? {}),

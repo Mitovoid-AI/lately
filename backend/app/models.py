@@ -189,7 +189,21 @@ class StackCreate(BaseModel):
 
 
 class StackAdd(BaseModel):
-    save_id: UUID
+    """POST /stacks/{id}/saves: one save (`save_id`) or several at once (`save_ids`, #51)."""
+
+    save_id: UUID | None = None
+    save_ids: list[UUID] | None = Field(default=None, min_length=1, max_length=100)
+
+    @model_validator(mode="after")
+    def _one_way(self) -> "StackAdd":
+        if (self.save_id is None) == (self.save_ids is None):
+            raise ValueError("send save_id or save_ids")
+        return self
+
+    @property
+    def ids(self) -> list[UUID]:
+        """The saves to add, in order, without repeats."""
+        return list(dict.fromkeys(self.save_ids or [self.save_id]))  # type: ignore[list-item]
 
 
 class StackOut(BaseModel):

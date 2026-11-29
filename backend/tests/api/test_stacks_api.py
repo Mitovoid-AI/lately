@@ -170,3 +170,58 @@ async def test_rename_someone_elses_stack_is_404(client, make_user, jwt_for):
         assert r.status_code == 404 and r.json()["error"]["code"] == "NOT_FOUND"
     assert (await client.get("/stacks", headers=ha)).json()[0]["name"] == "Trips"
     assert (await client.patch(f"/stacks/{st['id']}", json={"name": "x"})).status_code == 401
+
+
+# ----------------------------------------------- several saves at once (#51)
+
+async def test_add_several_saves_at_once(client, db, make_user, jwt_for):
+    a = await make_user()
+    h = auth(jwt_for(a))
+    st = await _stack(client, h)
+    m = await seed_card(db, a, CARDS["MANALI1"], None)
+    g = await seed_card(db, a, CARDS["GOA1"], None)
+    code = await seed_card(db, a, CARDS["GITHUB1"], None)
+    await client.post(f"/stacks/{st['id']}/saves", json={"save_id": str(m)}, headers=h)
+    # m is already in: no duplicate; a repeat in the list counts once.
+    r = await client.post(f"/stacks/{st['id']}/saves",
+                          json={"save_ids": [str(g), str(code), str(m), str(g)]}, headers=h)
+    assert r.status_code == 204
+    d = (await client.get(f"/stacks/{st['id']}", headers=h)).json()
+    assert d["save_count"] == 3
+    # Picked first = newest in the stack, all above the one added before.
+    assert [s["id"] for s in d["saves"]] == [str(g), str(code), str(m)]
+
+
+async def test_adding_several_is_all_or_nothing(client, db, make_user, jwt_for):
+    a, b = await make_user(), await make_user()
+    h = auth(jwt_for(a))
+    st = await _stack(client, h)
+    mine = await seed_card(db, a, CARDS["MANALI1"], None)
+    theirs = await seed_card(db, b, CARDS["GOA1"], None)
+    for ids in ([str(mine), str(theirs)], [str(mine), str(uuid.uuid4())]):
+        r = await client.post(f"/stacks/{st['id']}/saves", json={"save_ids": ids}, headers=h)
+        assert r.status_code == 404 and r.json()["error"]["code"] == "NOT_FOUND"
+    assert (await client.get(f"/stacks/{st['id']}", headers=h)).json()["save_count"] == 0
+    for body in ({}, {"save_ids": []}, {"save_id": str(mine), "save_ids": [str(mine)]},
+                 {"save_ids": [str(uuid.uuid4()) for _ in range(101)]}):
+        r = await client.post(f"/stacks/{st['id']}/saves", json=body, headers=h)
+        assert r.status_code == 422, body
+
+
+async def test_which_stacks_hold_a_save(client, db, make_user, jwt_for):
+    a, b = await make_user(), await make_user()
+    h = auth(jwt_for(a))
+    trips, food, empty = [await _stack(client, h, n) for n in ("Trips", "Food", "Empty")]
+    m = await seed_card(db, a, CARDS["MANALI1"], None)
+    other = await seed_card(db, a, CARDS["GOA1"], None)
+    for st in (trips, food):
+        await client.post(f"/stacks/{st['id']}/saves", json={"save_id": str(m)}, headers=h)
+    r = await client.get(f"/saves/{m}/stacks", headers=h)
+    assert r.status_code == 200 and sorted(r.json()) == sorted([trips["id"], food["id"]])
+    assert (await client.get(f"/saves/{other}/stacks", headers=h)).json() == []
+    assert empty["id"] not in r.json()
+    # Someone else's save, or none: 404; no token: 401.
+    r = await client.get(f"/saves/{m}/stacks", headers=auth(jwt_for(b)))
+    assert r.status_code == 404 and r.json()["error"]["code"] == "NOT_FOUND"
+    assert (await client.get(f"/saves/{uuid.uuid4()}/stacks", headers=h)).status_code == 404
+    assert (await client.get(f"/saves/{m}/stacks")).status_code == 401

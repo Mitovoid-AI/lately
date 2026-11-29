@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError, type Save, type StackDetail } from "../api/contract";
 import { useApi } from "../api/index";
+import { AddSavesSheet } from "../components/AddSavesSheet";
+import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ErrorState } from "../components/ErrorState";
 import { HEADER_HEIGHT, ScrollHairline } from "../components/Header";
@@ -47,6 +49,8 @@ export function StackDetailScreen() {
     refetchInterval: (q) => pollWhilePending(q.state.data?.saves),
   });
   const [editing, setEditing] = useState(false);
+  // "Add saves": several of the person's saves into this stack at once.
+  const [adding, setAdding] = useState(false);
   // More: Rename (the menu turns into the name form) and Delete stack.
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -135,6 +139,7 @@ export function StackDetailScreen() {
         </Text>
         {data ? (
           <>
+            <IconButton icon="add" size={24} color={colors.ink} label="Add saves" onPress={() => setAdding(true)} />
             {data.saves.length > 0 ? (
               <PressableScale
                 accessibilityRole="button"
@@ -194,9 +199,12 @@ export function StackDetailScreen() {
           }
           ListEmptyComponent={
             <Reveal index={1}>
-              <Text className="px-6 pt-10 text-center font-sans text-body text-ink-2">
-                {"No saves here yet. Open a card and tap Add to stack."}
-              </Text>
+              <View className="items-center px-6 pt-10">
+                <Text className="text-center font-sans text-body text-ink-2">
+                  {"No saves here yet. Add some from your saves, or open a card and tap Add to stack."}
+                </Text>
+                <Button title="Add saves" icon="add" onPress={() => setAdding(true)} className="mt-5 w-full max-w-[320px]" />
+              </View>
             </Reveal>
           }
           renderItem={renderItem}
@@ -255,6 +263,16 @@ export function StackDetailScreen() {
           </View>
         )}
       </Sheet>
+
+      {data ? (
+        <AddSavesSheet
+          visible={adding}
+          stackId={id}
+          stackName={data.name}
+          inStack={data.saves.map((s) => s.id)}
+          onClose={() => setAdding(false)}
+        />
+      ) : null}
 
       <ConfirmDialog
         visible={confirmOpen}

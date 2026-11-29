@@ -373,6 +373,22 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
       st.updated_at = new Date(now()).toISOString();
     },
 
+    async addManyToStack(stackId, saveIds) {
+      await wait();
+      const st = findStack(stackId);
+      // All or nothing, like the server: an unknown save adds none of them.
+      saveIds.forEach(find);
+      const fresh = [...new Set(saveIds)].filter((id) => !st.save_ids.includes(id));
+      st.save_ids = [...fresh, ...st.save_ids];
+      st.updated_at = new Date(now()).toISOString();
+    },
+
+    async stacksWithSave(saveId) {
+      await wait();
+      find(saveId);
+      return stacks.filter((st) => st.save_ids.includes(saveId)).map((st) => st.id);
+    },
+
     async removeFromStack(stackId, saveId) {
       await wait();
       const st = findStack(stackId);

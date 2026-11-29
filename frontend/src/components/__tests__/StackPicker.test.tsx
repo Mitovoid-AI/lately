@@ -73,3 +73,19 @@ test("a stack that can't be created says so under the field, and the field is na
   await fireEvent.changeText(screen.getByLabelText("Stack name"), "Weekends");
   expect(screen.queryByText("Couldn't create the stack. Try again.")).toBeNull();
 });
+
+test("stacks that already hold the save carry a check mark, and choosing one adds nothing (#51)", async () => {
+  const api = demoApi();
+  const addToStack = jest.spyOn(api, "addToStack");
+  const onClose = jest.fn();
+  await renderWithProviders(<StackPicker visible saveId="s-github" onClose={onClose} />, { api });
+  // s-github is in Job hunt and Dev tools, not in Food and coffee.
+  expect(await screen.findByTestId("in-stack-st-jobs")).toBeTruthy();
+  expect(screen.getByTestId("in-stack-st-dev")).toBeTruthy();
+  expect(screen.queryByTestId("in-stack-st-cafes")).toBeNull();
+  expect(screen.getByLabelText("Job hunt, 2 saves, has this save")).toBeTruthy();
+  await fireEvent.press(screen.getByText("Job hunt"));
+  expect(await screen.findByText("Already in Job hunt")).toBeTruthy();
+  expect(addToStack).not.toHaveBeenCalled();
+  expect(onClose).not.toHaveBeenCalled();
+});

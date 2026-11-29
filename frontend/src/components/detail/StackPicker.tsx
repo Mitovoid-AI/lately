@@ -40,6 +40,14 @@ export function StackPicker({
   const toast = useToast();
   const [creating, setCreating] = useState(false);
   const stacks = useQuery({ queryKey: ["stacks"], queryFn: () => api.listStacks(), enabled: visible });
+  // Which stacks already hold this save: they get a check mark. Under ["stacks"], so every
+  // change to stacks refreshes it.
+  const holding = useQuery({
+    queryKey: ["stacks", "with", saveId],
+    queryFn: () => api.stacksWithSave(saveId),
+    enabled: visible,
+  });
+  const holds = new Set(holding.data ?? []);
 
   // One add per opening: a second tap (even after the first landed, while the sheet is
   // closing) does nothing. Reopening the sheet re-arms it; a failure lets the user retry.
@@ -50,6 +58,12 @@ export function StackPicker({
 
   async function add(stack: Stack) {
     if (adding.current) return;
+    if (holds.has(stack.id)) {
+      // Already there: nothing to add, and the sheet stays open for another stack.
+      haptic.light();
+      toast.show(`Already in ${stack.name}`);
+      return;
+    }
     adding.current = true;
     try {
       await api.addToStack(stack.id, saveId);
@@ -115,7 +129,8 @@ export function StackPicker({
               <Reveal key={s.id} index={i}>
                 <PressableScale
                   accessibilityRole="button"
-                  accessibilityLabel={`${s.name}, ${countOf(s.save_count, "save")}`}
+                  accessibilityLabel={`${s.name}, ${countOf(s.save_count, "save")}${holds.has(s.id) ? ", has this save" : ""}`}
+                  accessibilityState={{ checked: holds.has(s.id) }}
                   onPress={() => add(s)}
                   scaleTo={1}
                   highlightColor={colors.raised}
@@ -126,6 +141,11 @@ export function StackPicker({
                     {s.name}
                   </Text>
                   <Text className="ml-2 font-sans text-meta text-ink-2">{s.save_count}</Text>
+                  {holds.has(s.id) ? (
+                    <View testID={`in-stack-${s.id}`} className="ml-2">
+                      <Icon name="check-circle" size={22} color={colors.accentText} />
+                    </View>
+                  ) : null}
                 </PressableScale>
               </Reveal>
             ))}

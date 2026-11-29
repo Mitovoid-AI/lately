@@ -266,6 +266,10 @@ export interface LatelyApi {
   getStack(id: string): Promise<StackDetail>;
   /** POST /stacks/{id}/saves {save_id} */
   addToStack(stackId: string, saveId: string): Promise<void>;
+  /** POST /stacks/{id}/saves {save_ids} → 204: several saves at once, the first picked newest */
+  addManyToStack(stackId: string, saveIds: string[]): Promise<void>;
+  /** GET /saves/{id}/stacks: the ids of the stacks that already hold this save */
+  stacksWithSave(saveId: string): Promise<string[]>;
   /** DELETE /stacks/{id}/saves/{save_id} → 204 (the save itself stays) */
   removeFromStack(stackId: string, saveId: string): Promise<void>;
   /** DELETE /stacks/{id} → 204 (its saves stay saved) */
@@ -323,6 +327,8 @@ const ENDPOINT_SET: Record<Endpoint, true> = {
   renameStack: true,
   getStack: true,
   addToStack: true,
+  addManyToStack: true,
+  stacksWithSave: true,
   removeFromStack: true,
   deleteStack: true,
   getCurated: true,

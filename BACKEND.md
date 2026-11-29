@@ -224,6 +224,8 @@ and `INFRASTRUCTURE.md` §5).
 | 4 | GET, POST, DELETE | `/me/instagram`, `/me/instagram/code` | JWT | link state, one-time link code (15 min), unlink | — |
 | — | GET | `/saves/categories` | JWT | the user's categories with counts, most used first | — |
 | — | PATCH | `/stacks/{id}` | JWT | rename a stack | — |
+| — | POST | `/stacks/{id}/saves` | JWT | add one save (`save_id`) or several at once (`save_ids`, ≤100, all or nothing; #51) | — |
+| — | GET | `/saves/{id}/stacks` | JWT | ids of the user's stacks holding this save (#51) | — |
 | — | GET, POST | `/admin/jobs/dead`, `/admin/jobs/dead/{id}/redrive` | X-Admin-Key | list dead jobs, re-queue one | — |
 | — | GET | `/healthz` | none | liveness for Fly/Cloud Run probes | — |
 
