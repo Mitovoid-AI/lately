@@ -154,7 +154,8 @@ async def test_save_to_card_end_to_end(client, make_user, jwt_for, db, full_runt
     assert await run_all(db) == 1
     assert await db.fetchval("select embedding is not null from public.reels where id = $1",
                              reel_id)
-    assert await db.fetchval("select count(*) from public.jobs") == 0
+    # Only the auto stacks run is left (#58): it waits a little so several cards share it.
+    assert [r["kind"] for r in await db.fetch("select kind from public.jobs")] == ["auto_stacks"]
     outcomes = {r["stage"]: r["outcome"] for r in await db.fetch(
         "select stage, outcome from public.metrics")}
     assert outcomes == {"resolve": "ok", "fetch": "ok", "transcribe": "ok", "vision": "skipped",
