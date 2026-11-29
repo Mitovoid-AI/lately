@@ -421,7 +421,6 @@ ${phone("duo-stacks", "stacks-light", "Lately's Stacks screen: Food and coffee, 
 <li><strong>Read-only.</strong> <span>An agent can read your cards and notes. It can never change or delete anything.</span></li>
 <li><strong>Your key, your call.</strong> <span>Revoke it in the app and it stops working at once.</span></li>
 </ul>
-<a class="text-link" href="https://github.com/${REPO}/issues/54">Follow it on GitHub</a>
 </div>
 <figure class="chat reveal" role="img" aria-label="Illustration of the planned feature: you ask an agent to plan a Goa trip from your saved reels; it searches your ${app} saves and answers with a three-day plan built from them.">
 <p class="chat-label">Illustration: not built yet</p>
@@ -908,7 +907,6 @@ section[id] { scroll-margin-top: 12px; }
 }
 .band h2 { font-size: clamp(2.2rem, 9.2vw, 4rem); }
 .band .lede, .band .perks span { color: var(--band-ink-2); }
-.band .perks { margin-bottom: 12px; }
 .band :focus-visible { outline-color: var(--band-ink); }
 .status-soon { background: var(--accent); color: var(--on-accent); }
 .chat {
