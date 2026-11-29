@@ -636,3 +636,105 @@ async def test_deleting_the_account_leaves_no_instagram_rows(client, send, graph
     graph.clear()
     await send(dm("9001", reel("GONE2")))
     assert graph.sent == [("9001", instagram.CONNECT_FIRST)]
+
+
+# ------------------------------------------- "your card is ready" reply (#48)
+
+async def _run_jobs(db):
+    from app.worker.loop import run_job
+
+    while (job := await db.fetchrow("select * from public.claim_job('w1')")) is not None:
+        await run_job(db, job, "w1")
+
+
+async def _cached_card(db, make_user, code="MOMO1"):
+    """A ready shared card for `code` (saved by someone else), so a new save of it
+    finishes at once (RESOLVE's cache hit → FINALIZE), with no fetch or AI call."""
+    from app.search.seed import seed_card
+    from tests.fixtures import CARDS
+
+    await seed_card(db, await make_user(), CARDS[code], None)
+    await db.execute("delete from public.jobs")
+    return CARDS[code]["title"]
+
+
+async def test_a_dm_save_gets_a_card_ready_reply_once(send, graph, db, linked, make_user):
+    uid, _ = await linked("9001")
+    title = await _cached_card(db, make_user)
+    await send(dm("9001", reel("MOMO1")))
+    assert graph.sent == [("9001", instagram.SAVED)]
+    graph.clear()
+    await _run_jobs(db)
+    assert graph.sent == [("9001", instagram.CARD_READY.format(title=title))]
+    (save,) = await saves_of(db, uid)
+    assert save["status"] == "enriched"
+    assert await db.fetchval("select ready_reply_at from public.reels where id = $1",
+                             save["id"]) is not None
+    # FINALIZE running again for the save (a retry, a crash) sends nothing more.
+    graph.clear()
+    await db.execute("insert into public.jobs (kind, payload, stage) values "
+                     "('deliver', jsonb_build_object('reel_id', $1::text), 'deliver')",
+                     str(save["id"]))
+    await _run_jobs(db)
+    assert graph.sent == []
+
+
+async def test_the_ready_reply_uses_the_users_own_title(send, graph, db, linked, make_user):
+    uid, _ = await linked("9001")
+    await _cached_card(db, make_user)
+    await send(dm("9001", reel("MOMO1")))
+    (save,) = await saves_of(db, uid)
+    await db.execute("update public.reels set title_override = 'Date night momos' "
+                     "where id = $1", save["id"])
+    graph.clear()
+    await _run_jobs(db)
+    assert graph.sent == [("9001", instagram.CARD_READY.format(title="Date night momos"))]
+
+
+async def test_no_ready_reply_outside_instagrams_window(send, graph, db, linked, make_user):
+    uid, _ = await linked("9001")
+    await _cached_card(db, make_user)
+    await send(dm("9001", reel("MOMO1")))
+    (save,) = await saves_of(db, uid)
+    # Instagram only allows a reply within 24 h of the person's message.
+    await db.execute("update public.reels set created_at = now() - interval '25 hours' "
+                     "where id = $1", save["id"])
+    graph.clear()
+    await _run_jobs(db)
+    assert graph.sent == []
+    assert await db.fetchval("select status from public.reels where id = $1",
+                             save["id"]) == "enriched"
+    assert await db.fetchval("select count(*) from public.jobs where kind = 'deliver'") == 0
+
+
+async def test_saves_from_the_app_get_no_dm(client, graph, db, make_user, jwt_for):
+    await _cached_card(db, make_user)
+    uid = await make_user()
+    r = await client.post("/saves", json={"text": reel("MOMO1")}, headers=auth(jwt_for(uid)))
+    assert r.status_code == 201
+    await _run_jobs(db)
+    assert graph.sent == []
+    assert await db.fetchval("select status from public.reels where id = $1",
+                             uuid.UUID(r.json()["reel_id"])) == "enriched"
+
+
+async def test_no_ready_reply_when_the_door_is_off_or_instagram_was_unlinked(
+        client, send, graph, db, linked, make_user, monkeypatch):
+    _, h = await linked("9001")
+    await _cached_card(db, make_user)
+    await send(dm("9001", reel("MOMO1")))
+    # Unlinked in the app before the card was ready: nobody to tell.
+    assert (await client.delete("/me/instagram", headers=h)).status_code == 204
+    graph.clear()
+    await _run_jobs(db)
+    assert graph.sent == []
+
+    uid2, _ = await linked("9002")
+    await send(dm("9002", reel("MOMO1")))
+    monkeypatch.setattr(settings(), "instagram_access_token", "")  # the door switched off
+    graph.clear()
+    await _run_jobs(db)
+    assert graph.sent == []
+    (save2,) = await saves_of(db, uid2)
+    assert await db.fetchval("select ready_reply_at from public.reels where id = $1",
+                             save2["id"]) is None

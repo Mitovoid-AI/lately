@@ -54,7 +54,7 @@ Offline (app door): queue locally in the app, retry when online.
 | **3 TRANSCRIBE** | audio only (**costly**). Skip if partial OR caption strong |
 | **4 VISION** | 2–3 keyframes → on-screen text (**costly**). Only if no speech AND caption weak |
 | **5 STRUCTURE** | ONE LLM call → validated JSON: `title, summary, category, tags, entities, steps, search_text, likely_queries` (5–8 user questions) |
-| **6 FINALIZE** | write shared `reel_content` (key = shortcode); batch-mark all `reels` rows with this shortcode `enriched`; per-user embedding = card + user's note; enqueue deliver job (bot reply, if any) |
+| **6 FINALIZE** | write shared `reel_content` (key = shortcode); batch-mark all `reels` rows with this shortcode `enriched`; per-user embedding = card + user's note; enqueue deliver job (bot reply, if any): built for the IG DM door (#48), a `deliver` job sends "Your card is ready: <title>" once per save (`reels.ready_reply_at`, migration 0019) inside Instagram's 24 h reply window |
 
 ## 6. SEARCH
 

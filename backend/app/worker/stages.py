@@ -49,6 +49,7 @@ from ..enrich.structure import (
 from ..enrich.transcribe import TranscribeError, should_transcribe
 from ..search.embed import card_embedding_text, to_pgvector
 from ..search.seed import reel_url
+from ..services import instagram as ig
 from ..services.billing import EFFECTIVE_EXPIRY_SQL, EFFECTIVE_PLAN_SQL
 from ..services.saves_view import SAVE_COLUMNS, SAVE_FROM, to_save_detail
 from ..services.text import clean, clean_text
@@ -66,6 +67,7 @@ NEXT: dict[str, str | None] = {
     "structure": "finalize",
     "finalize": None,
     "embed": None,
+    "deliver": None,
 }
 
 
@@ -528,10 +530,25 @@ async def finalize(db: asyncpg.Pool, job: dict[str, Any]) -> None:
         rows = await db.fetch(_MARK_SAVES + "r.id = $3::uuid returning r.id",
                               sc, None, str(payload["reel_id"]))
     await enqueue_embed_jobs(db, [r["id"] for r in rows])
+    await db.execute(_ENQUEUE_READY_REPLY, str(payload["reel_id"]))
     await _metric(db, "worker", "finalize", started, "ok",
                   {"media_status": current, "saves": len(rows), "cache_hit": card is None})
     await _total_metric(db, payload["reel_id"], current or "partial")
     await _requeue_for_late_hint(db, payload, sc)
+
+
+# A save that came in by Instagram DM (source_channel 'telegram' = meta_dm, see
+# saves_view._CHANNEL_OUT) and is now a card gets a `deliver` job: the "Your card is
+# ready" DM (#48). Only this job's own save: every save has its own enrich job.
+_ENQUEUE_READY_REPLY = f"""
+insert into public.jobs (kind, payload, stage)
+select 'deliver', jsonb_build_object('reel_id', r.id::text), 'deliver'
+from public.reels r
+where r.id = $1::uuid and r.status = 'enriched' and r.source_channel = 'telegram'
+  and r.created_at > now() - interval '{ig.READY_REPLY_WINDOW_HOURS} hours'
+  and not exists (select 1 from public.jobs j
+                  where j.kind = 'deliver' and j.payload->>'reel_id' = r.id::text)
+"""
 
 
 # Has stored content been fetched (by anyone) and is it trusted for save $2?
@@ -657,6 +674,42 @@ async def embed(db: asyncpg.Pool, job: dict[str, Any]) -> None:
                      str(reel_id), to_pgvector(vec))
     await _metric(db, "worker", "embed", started, "ok", {"chars": len(text)})
     return
+
+
+# ---------------------------------------------------------------- deliver --
+
+# Claims the ready reply for save $1 (at most once: ready_reply_at, migration 0019) and
+# returns who gets it and the card's title as this user sees it (their own title first).
+_CLAIM_READY_REPLY = f"""
+update public.reels r set ready_reply_at = now()
+from public.instagram_links l
+where r.id = $1::uuid and l.auth_user_id = r.auth_user_id
+  and r.ready_reply_at is null and r.status = 'enriched'
+  and r.created_at > now() - interval '{ig.READY_REPLY_WINDOW_HOURS} hours'
+returning l.ig_user_id,
+  (select coalesce(r.title_override, rc.title) from public.reel_content rc
+    where rc.shortcode = r.shortcode_key and {_TRUSTED_FOR_SAVE}) as title
+"""
+
+
+@stage("deliver")
+async def deliver(db: asyncpg.Pool, job: dict[str, Any]) -> None:
+    """The "Your card is ready" DM for a save that came in by Instagram DM (PIPELINE.md
+    §5 FINALIZE, #48). Sent at most once per save, only inside Instagram's reply window,
+    only while the DM door is configured and the user's Instagram is still linked.
+    send_reply never raises: a failed send is logged and dropped, not retried."""
+    started = time.monotonic()
+    if not settings().instagram_enabled:
+        await _metric(db, "worker", "deliver", started, "skipped", {"reason": "dm_off"})
+        return
+    row = await db.fetchrow(_CLAIM_READY_REPLY, str(job["payload"]["reel_id"]))
+    if row is None:  # gone, already sent, out of the window, or Instagram unlinked
+        await _metric(db, "worker", "deliver", started, "skipped", {"reason": "not_due"})
+        return
+    title = clean_text(row["title"] or "").strip()
+    await ig.send_reply(row["ig_user_id"], ig.CARD_READY.format(title=title) if title
+                        else ig.CARD_READY_UNTITLED)
+    await _metric(db, "worker", "deliver", started, "ok")
 
 
 # ----------------------------------------------------------------- export --

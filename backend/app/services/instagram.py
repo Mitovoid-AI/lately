@@ -63,6 +63,12 @@ CODE_FAILED = ("That code didn't work. Get a new one in the Lately app: Account 
 CONNECT_FIRST = ("To save reels here, connect your Lately account first: in the Lately app open "
                  "Account and settings, then Save from Instagram DMs, and send me the code it shows.")
 SAVED = "Saved to Lately. Your card will be ready in about 30 seconds."
+# The second reply, once the card is made (worker deliver stage, #48). Instagram allows
+# replies only within 24 hours of the person's last message, so a card ready later than
+# READY_REPLY_WINDOW_HOURS after the save gets none (the hour short of 24 is a margin).
+CARD_READY = "Your card is ready: {title}"
+CARD_READY_UNTITLED = "Your card is ready in Lately."
+READY_REPLY_WINDOW_HOURS = 23
 ALREADY_SAVED = "That one is already in your Lately library."
 QUOTA_REACHED = ("You've used this month's free saves. Lately Pro in the app gives you "
                  "unlimited saves.")

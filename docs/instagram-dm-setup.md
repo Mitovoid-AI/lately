@@ -193,6 +193,7 @@ sender is asked to copy the post's link.
 | Code unknown, used or expired | That code didn't work. Get a new one in the Lately app: Account and settings, then Save from Instagram DMs. |
 | Not linked yet (at most once an hour) | To save reels here, connect your Lately account first: in the Lately app open Account and settings, then Save from Instagram DMs, and send me the code it shows. |
 | Saved | Saved to Lately. Your card will be ready in about 30 seconds. |
+| That save's card is ready (second message, sent once; only within 23 hours of the save, Instagram's reply window; not for a card that ended partial) | Your card is ready: *its title* (the user's own title if they changed it; "Your card is ready in Lately." when it has none) |
 | Already saved | That one is already in your Lately library. |
 | Monthly free saves used | You've used this month's free saves. Lately Pro in the app gives you unlimited saves. |
 | Hourly limit | That's a lot of saves at once. Try again in a little while. |
