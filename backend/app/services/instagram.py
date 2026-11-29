@@ -25,6 +25,7 @@ import time
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 import asyncpg
@@ -63,6 +64,13 @@ CODE_FAILED = ("That code didn't work. Get a new one in the Lately app: Account 
 CONNECT_FIRST = ("To save reels here, connect your Lately account first: in the Lately app open "
                  "Account and settings, then Save from Instagram DMs, and send me the code it shows.")
 SAVED = "Saved to Lately. Your card will be ready in about 30 seconds."
+# Added to SAVED on the free plan when this many free saves or fewer are left this month
+# (#56; the app's quota banner uses the same number, QUOTA_BANNER_AT).
+SAVES_LEFT_WARN_AT = 3
+# Past the free monthly limit the reel waits (#56): {limit} saves, ready on {date} ("1 Dec").
+WAITING = ("That's past this month's {limit} free saves, so I kept the link but haven't made "
+           "a card yet. It'll be ready on {date}, or right away with Lately Pro.")
+ALREADY_WAITING = "That one is already waiting in your Lately library."
 # The second reply, once the card is made (worker deliver stage, #48). Instagram allows
 # replies only within 24 hours of the person's last message, so a card ready later than
 # READY_REPLY_WINDOW_HOURS after the save gets none (the hour short of 24 is a margin).
@@ -70,8 +78,9 @@ CARD_READY = "Your card is ready: {title}"
 CARD_READY_UNTITLED = "Your card is ready in Lately."
 READY_REPLY_WINDOW_HOURS = 23
 ALREADY_SAVED = "That one is already in your Lately library."
-QUOTA_REACHED = ("You've used this month's free saves. Lately Pro in the app gives you "
-                 "unlimited saves.")
+# Over the monthly limit with the waiting list full (save_reel's QUOTA_EXCEEDED since 0020).
+QUOTA_REACHED = ("Your waiting list is full, so I couldn't keep this one. Lately Pro in the app "
+                 "gives you unlimited saves, or delete some waiting reels in the app.")
 TOO_MANY = "That's a lot of saves at once. Try again in a little while."
 NOT_A_REEL = "That link isn't a reel or post."
 NOTE_ADDED = "Added your note."
@@ -345,13 +354,13 @@ async def handle_message(db: asyncpg.Pool, msg: Incoming) -> str | None:
         return CONNECT_FIRST if _connect_prompt_due(msg.sender) else None
     url, other_link = find_link(msg)
     if url is not None:
-        return await _save(db, msg.sender, user_id, url)
+        return await _save(db, msg.sender, user_id, url, shared_caption(msg))
     if other_link:
         return NOT_A_REEL
     shared_posts = post_media_ids(msg)
     for media_id in shared_posts:
         if (post_url := await post_link(media_id)) is not None:
-            return await _save(db, msg.sender, user_id, post_url)
+            return await _save(db, msg.sender, user_id, post_url, shared_caption(msg))
     if msg.attachments:
         # WARNING, not INFO: the API never enables INFO logs, and this line is how the
         # founder learns what Meta sends for a shared reel (docs/instagram-dm-setup.md).
@@ -382,12 +391,15 @@ async def _link(db: asyncpg.Pool, sender: str, code: str) -> str:
     return CONNECTED
 
 
-async def _save(db: asyncpg.Pool, sender: str, user_id: uuid.UUID, url: str) -> str:
-    """save_reel() as POST /saves calls it, with channel meta_dm."""
+async def _save(db: asyncpg.Pool, sender: str, user_id: uuid.UUID, url: str,
+                caption: str | None = None) -> str:
+    """save_reel() as POST /saves calls it, with channel meta_dm and the caption Meta
+    sent (kept on a waiting save so the user recognises it, #56)."""
     try:
         row = await db.fetchrow(
-            "select s.reel_id, s.deduped from public.save_reel($1, $2, 'meta_dm', $2, $3) s",
-            user_id, url, settings().rate_limit_per_hour)
+            "select s.reel_id, s.deduped, s.status "
+            "from public.save_reel($1, $2, 'meta_dm', $2, $3, $4) s",
+            user_id, url, settings().rate_limit_per_hour, caption)
     except asyncpg.PostgresError as exc:
         mapped = jobs.map_rpc_error(exc)
         if isinstance(mapped, jobs.QuotaExceeded):
@@ -401,7 +413,53 @@ async def _save(db: asyncpg.Pool, sender: str, user_id: uuid.UUID, url: str) -> 
     await db.execute(
         "update public.instagram_links set last_save_id = $2, last_save_at = now() "
         "where ig_user_id = $1", sender, row["reel_id"])
-    return ALREADY_SAVED if row["deduped"] else SAVED
+    if row["deduped"]:
+        return ALREADY_WAITING if row["status"] == "waiting" else ALREADY_SAVED
+    usage = await db.fetchrow(_USAGE_SQL, user_id)
+    if row["status"] == "waiting":
+        return WAITING.format(limit=usage["saves_limit"], date=_day_month(usage["resets_on"]))
+    if usage is not None and not usage["paid"]:
+        left = max(usage["saves_limit"] - usage["used"], 0)
+        if left <= SAVES_LEFT_WARN_AT:
+            return f"{SAVED} {_saves_left(left)}"
+    return SAVED
+
+
+# The user's monthly usage as save_reel() counts it (0020): save_events this month.
+_USAGE_SQL = """
+select public.has_paid_plan(p.plan, p.plan_expires_at) as paid,
+       p.saves_free_limit as saves_limit,
+       (select count(*) from public.save_events e
+         where e.auth_user_id = p.id
+           and e.created_at >= date_trunc('month', now())) as used,
+       (date_trunc('month', now()) + interval '1 month')::date as resets_on
+from public.profiles p where p.id = $1
+"""
+
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def _day_month(day: date) -> str:
+    """"1 Dec": the day the waiting saves are made into cards."""
+    return f"{day.day} {_MONTHS[day.month - 1]}"
+
+
+def _saves_left(left: int) -> str:
+    if left == 0:
+        return "That was your last free save this month."
+    return f"{left} free save{'' if left == 1 else 's'} left this month."
+
+
+def shared_caption(msg: Incoming) -> str | None:
+    """The caption Meta sends with a shared reel or post (the `title` of an ig_reel /
+    ig_post attachment payload), if any. Untrusted: kept on the user's own save only."""
+    for a in msg.attachments:
+        payload = a.get("payload")
+        if isinstance(payload, dict) and isinstance(payload.get("title"), str):
+            caption = clean_text(payload["title"]).strip()
+            if caption:
+                return caption[:2200]
+    return None
 
 
 async def _add_note(db: asyncpg.Pool, sender: str, note: str) -> bool:

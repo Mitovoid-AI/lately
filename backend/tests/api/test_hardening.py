@@ -53,7 +53,8 @@ async def test_deleting_saves_does_not_reset_monthly_quota(client, db, make_user
         assert r.status_code == 201
         assert (await client.delete(f"/saves/{r.json()['reel_id']}", headers=h)).status_code == 204
     r = await client.post("/saves", json={"text": url("QA3")}, headers=h)
-    assert r.status_code == 429 and r.json()["error"]["code"] == "QUOTA_EXCEEDED"
+    # Still past the limit, so the third one waits (#56) rather than being made now.
+    assert r.status_code == 201 and r.json()["status"] == "waiting"
 
 
 async def test_retries_are_capped_per_save(client, db, make_user, jwt_for):

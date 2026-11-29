@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import time
+import uuid
 
 import pytest
 
@@ -99,7 +100,7 @@ async def test_initial_purchase_grants_pro_and_lifts_the_save_cap(
     assert (await client.post("/saves", json={"text": reel_url("B1")}, headers=h)
             ).status_code == 201
     capped = await client.post("/saves", json={"text": reel_url("B2")}, headers=h)
-    assert capped.status_code == 429 and capped.json()["error"]["code"] == "QUOTA_EXCEEDED"
+    assert capped.status_code == 201 and capped.json()["status"] == "waiting"  # #56
 
     end, at = days(365), days(0)
     body = make_event("INITIAL_PURCHASE", uid, expires=end, at=at, period_type="TRIAL")
@@ -109,9 +110,16 @@ async def test_initial_purchase_grants_pro_and_lifts_the_save_cap(
     p = await profile(uid)
     assert p["plan"] == "pro" and p["plan_expires_at"] == end
     assert p["plan_changed_at"] == at
-    for code in ("B2", "B3"):
-        assert (await client.post("/saves", json={"text": reel_url(code)}, headers=h)
-                ).status_code == 201
+    # Going Pro made the waiting save a card at once (#56): pending, with its enrich job.
+    waited = await db.fetchrow("select id, status from public.reels where id = $1",
+                               uuid.UUID(capped.json()["reel_id"]))
+    assert waited["status"] == "pending"
+    assert await db.fetchval("select count(*) from public.jobs where kind = 'enrich' "
+                             "and payload->>'reel_id' = $1", str(waited["id"])) == 1
+    again = await client.post("/saves", json={"text": reel_url("B2")}, headers=h)
+    assert again.status_code == 200 and again.json()["status"] == "pending"
+    assert (await client.post("/saves", json={"text": reel_url("B3")}, headers=h)
+            ).status_code == 201
     (row,) = await events(db)
     assert row["id"] == body["event"]["id"] and row["type"] == "INITIAL_PURCHASE"
     assert row["app_user_id"] == str(uid) and row["environment"] == "PRODUCTION"

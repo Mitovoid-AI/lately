@@ -75,14 +75,21 @@ async def test_save_reel_returns_inserted_id_not_latest(db, make_user):
     assert b["reel_id"] == b_id != a["reel_id"]
 
 
-async def test_save_reel_quota_exceeded(db, make_user):
+async def test_save_reel_past_the_quota_keeps_a_waiting_save(db, make_user):
+    """#56: past the monthly limit the save waits (no job, not counted) instead of failing."""
     uid = await make_user()
     await db.execute("insert into public.profiles (id, saves_free_limit) values ($1, 2) "
                      "on conflict (id) do update set saves_free_limit = excluded.saves_free_limit", uid)
-    await save(db, uid, reel_url("Q1"))
-    await save(db, uid, reel_url("Q2"))
-    with pytest.raises(asyncpg.RaiseError, match="QUOTA_EXCEEDED"):
-        await save(db, uid, reel_url("Q3"))
+    assert (await save(db, uid, reel_url("Q1")))["status"] == "pending"
+    assert (await save(db, uid, reel_url("Q2")))["status"] == "pending"
+    third = await save(db, uid, reel_url("Q3"))
+    assert third["status"] == "waiting" and third["deduped"] is False
+    assert await db.fetchval("select status from public.reels where id = $1",
+                             third["reel_id"]) == "waiting"
+    assert await db.fetchval("select count(*) from public.jobs where payload->>'reel_id' = $1",
+                             str(third["reel_id"])) == 0
+    assert await db.fetchval(
+        "select count(*) from public.save_events where auth_user_id = $1", uid) == 2
 
 
 @pytest.mark.parametrize("plan", ["pro", "lifetime"])
@@ -196,5 +203,9 @@ async def test_simultaneous_saves_cannot_overrun_the_monthly_quota(db, make_user
                      "on conflict (id) do update set saves_free_limit = excluded.saves_free_limit", uid)
     _, (second,) = await _second_save_while_first_is_open(
         db, uid, reel_url("RACE1"), reel_url("RACE2"))
-    assert isinstance(second, asyncpg.RaiseError) and "QUOTA_EXCEEDED" in str(second)
-    assert await db.fetchval("select count(*) from public.reels where auth_user_id = $1", uid) == 1
+    # The second one sees the first counted, so it waits (#56) instead of overrunning.
+    assert second["status"] == "waiting"
+    assert await db.fetchval("select count(*) from public.reels where auth_user_id = $1 "
+                             "and status = 'pending'", uid) == 1
+    assert await db.fetchval(
+        "select count(*) from public.save_events where auth_user_id = $1", uid) == 1

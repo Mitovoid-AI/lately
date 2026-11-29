@@ -47,9 +47,8 @@ async def test_pro_with_a_future_or_missing_expiry_has_no_cap(db, make_user, set
 async def test_an_expired_pro_is_capped_again_by_save_reel(db, make_user, set_plan):
     uid = await make_user()
     await set_plan(uid, "pro", days(-2), limit=1)  # lapsed beyond the slack
-    await save(db, uid, "E1")
-    with pytest.raises(asyncpg.RaiseError, match="QUOTA_EXCEEDED"):
-        await save(db, uid, "E2")
+    assert (await save(db, uid, "E1"))["status"] == "pending"
+    assert (await save(db, uid, "E2"))["status"] == "waiting"  # past the cap: it waits (#56)
 
 
 async def test_an_expired_pro_is_capped_again_by_the_insert_trigger(db, make_user, set_plan):
@@ -72,10 +71,14 @@ async def test_renewing_lifts_the_cap_again(db, make_user, set_plan):
     uid = await make_user()
     await set_plan(uid, "pro", days(-2), limit=1)
     await save(db, uid, "R1")
-    with pytest.raises(asyncpg.RaiseError, match="QUOTA_EXCEEDED"):
-        await save(db, uid, "R2")
+    assert (await save(db, uid, "R2"))["status"] == "waiting"
     await set_plan(uid, "pro", days(30), limit=1)  # a renewal arrives
-    assert (await save(db, uid, "R2"))["deduped"] is False
+    assert (await save(db, uid, "R3"))["status"] == "pending"
+    # The one that waited is made into a card by the next promotion (sweep or billing).
+    assert await db.fetchval("select public.promote_waiting_saves($1)", uid) == 1
+    assert await db.fetchval(
+        "select status from public.reels where auth_user_id = $1 and shortcode_key = 'R2'",
+        uid) == "pending"
 
 
 async def test_lifetime_has_no_cap_whatever_the_expiry(db, make_user, set_plan):

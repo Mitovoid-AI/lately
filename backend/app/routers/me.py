@@ -33,6 +33,8 @@ select p.id, p.email, p.full_name, p.handle, p.avatar_url,
          where e.auth_user_id = p.id
            and e.created_at >= date_trunc('month', now())) as saves_this_month,
        (date_trunc('month', now()) + interval '1 month')::date as resets_on,
+       (select count(*) from public.reels r
+         where r.auth_user_id = p.id and r.status = 'waiting') as waiting_count,
        coalesce((select jsonb_agg(jsonb_build_object(
                    'provider', i.provider,
                    'email', i.identity_data->>'email')
@@ -78,6 +80,7 @@ async def get_me(user: CurrentUser) -> MeOut:
         saves_this_month=row["saves_this_month"],
         saves_limit=row["saves_free_limit"],
         resets_on=row["resets_on"],
+        waiting_count=row["waiting_count"],
         total_saves=row["total_saves"],
         stacks_count=row["stacks_count"],
         member_since=row["member_since"],

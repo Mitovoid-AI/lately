@@ -386,20 +386,83 @@ async def test_the_same_reel_twice_is_already_saved(send, graph, db, linked):
     assert len(await saves_of(db, uid)) == 1
 
 
+def _next_month_label() -> str:
+    now = datetime.now(UTC)
+    first = datetime(now.year + (now.month == 12), now.month % 12 + 1, 1, tzinfo=UTC)
+    return f"{first.day} {first.strftime('%b')}"
+
+
 async def test_quota_and_rate_limit_replies(send, graph, db, linked, monkeypatch):
     uid, _ = await linked("9001")
     await db.execute("insert into public.profiles (id, saves_free_limit) values ($1, 1) "
                      "on conflict (id) do update set saves_free_limit = 1", uid)
     await send(dm("9001", reel("Q1")))
+    # Past the limit the reel waits (#56), and the reply says so honestly.
     await send(dm("9001", reel("Q2")))
-    assert [t for _, t in graph.sent] == [instagram.SAVED, instagram.QUOTA_REACHED]
+    assert [t for _, t in graph.sent] == [
+        f"{instagram.SAVED} That was your last free save this month.",
+        instagram.WAITING.format(limit=1, date=_next_month_label())]
+    assert [s["status"] for s in await saves_of(db, uid)] == ["pending", "waiting"]
+    # Sent again: it is already waiting.
+    graph.clear()
+    await send(dm("9001", reel("Q2") + "?igsh=again"))
+    assert [t for _, t in graph.sent] == [instagram.ALREADY_WAITING]
+    # The waiting list full (100): refused, and the reply says why.
+    await db.execute(
+        "insert into public.reels (auth_user_id, source_url, shortcode_key, status) "
+        "select $1, 'https://www.instagram.com/reel/WFILL' || g || '/', 'WFILL' || g, 'waiting' "
+        "from generate_series(1, 99) g", uid)
+    graph.clear()
+    await send(dm("9001", reel("Q3")))
+    assert [t for _, t in graph.sent] == [instagram.QUOTA_REACHED]
 
     graph.clear()
     await db.execute("update public.profiles set saves_free_limit = 100 where id = $1", uid)
     monkeypatch.setattr(settings(), "rate_limit_per_hour", 1)
     await send(dm("9001", reel("R1")))
     assert [t for _, t in graph.sent] == [instagram.TOO_MANY]
-    assert len(await saves_of(db, uid)) == 1
+    assert await db.fetchval("select count(*) from public.reels where auth_user_id = $1 "
+                             "and shortcode_key = 'R1'", uid) == 0
+
+
+async def test_the_saved_reply_counts_down_the_last_free_saves(send, graph, db, linked):
+    uid, _ = await linked("9001")
+    await db.execute("insert into public.profiles (id, saves_free_limit) values ($1, 5) "
+                     "on conflict (id) do update set saves_free_limit = 5", uid)
+    for i in range(5):
+        await send(dm("9001", reel(f"LEFT{i}")))
+    assert [t for _, t in graph.sent] == [
+        instagram.SAVED,  # 4 left: more than 3, nothing added
+        f"{instagram.SAVED} 3 free saves left this month.",
+        f"{instagram.SAVED} 2 free saves left this month.",
+        f"{instagram.SAVED} 1 free save left this month.",
+        f"{instagram.SAVED} That was your last free save this month."]
+
+
+async def test_pro_gets_no_saves_left_count(send, graph, db, linked):
+    uid, _ = await linked("9001")
+    await db.execute("insert into public.profiles (id, plan, saves_free_limit) values "
+                     "($1, 'lifetime', 1) on conflict (id) do update set plan = 'lifetime', "
+                     "saves_free_limit = 1", uid)
+    await send(dm("9001", reel("PRO1")))
+    await send(dm("9001", reel("PRO2")))
+    assert [t for _, t in graph.sent] == [instagram.SAVED, instagram.SAVED]
+
+
+async def test_a_waiting_dm_save_keeps_its_caption(client, send, graph, db, linked):
+    uid, h = await linked("9001")
+    await db.execute("insert into public.profiles (id, saves_free_limit) values ($1, 0) "
+                     "on conflict (id) do update set saves_free_limit = 0", uid)
+    att = [{"type": "ig_reel", "payload": {"url": reel("CAP1"),
+                                           "title": " Best ramen in Shibuya, tiny counter spot "}}]
+    await send(dm("9001", attachments=att))
+    (save,) = await saves_of(db, uid)
+    assert save["status"] == "waiting"
+    assert await db.fetchval("select caption_hint from public.reels where id = $1",
+                             save["id"]) == "Best ramen in Shibuya, tiny counter spot"
+    (waiting,) = (await client.get("/saves", params={"status": "waiting"}, headers=h)).json()
+    assert waiting["caption"] == "Best ramen in Shibuya, tiny counter spot"
+    assert waiting["status"] == "waiting" and waiting["title"] is None
 
 
 async def test_a_link_that_is_not_a_reel(send, graph, db, linked):

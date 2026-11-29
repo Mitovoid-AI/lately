@@ -60,6 +60,8 @@ class SaveEditRequest(BaseModel):
     note: str | None = Field(default=None, max_length=500)
     title: str | None = Field(default=None, max_length=200)
     category: str | None = None
+    # Star a waiting save to have it made into a card first (#56).
+    starred: StrictBool | None = None
 
     @field_validator("note", "title")
     @classmethod
@@ -75,8 +77,10 @@ class SaveEditRequest(BaseModel):
 
     @model_validator(mode="after")
     def _something(self) -> "SaveEditRequest":
-        if not self.model_fields_set & {"note", "title", "category"}:
-            raise ValueError("send a note, a title or a category")
+        if not self.model_fields_set & {"note", "title", "category", "starred"}:
+            raise ValueError("send a note, a title, a category or starred")
+        if "starred" in self.model_fields_set and self.starred is None:
+            raise ValueError("starred is true or false")
         return self
 
 
@@ -117,6 +121,9 @@ class MeOut(BaseModel):
     saves_this_month: int
     saves_limit: int
     resets_on: date
+    # Saves kept past the free monthly limit, not cards yet (#56), and how many may wait.
+    waiting_count: int = 0
+    waiting_limit: int = 100
     total_saves: int
     stacks_count: int
     member_since: date

@@ -47,7 +47,8 @@ class SaveOut(BaseModel):
     id: UUID
     source_url: str
     shortcode: str | None
-    status: Literal["pending", "enriched", "partial"]
+    # waiting: past the free plan's monthly limit, kept but not made into a card yet (#56)
+    status: Literal["pending", "enriched", "partial", "waiting"]
     note: str | None
     created_at: datetime
     title: str | None
@@ -61,6 +62,8 @@ class SaveOut(BaseModel):
     stage: str | None = None
     # Why a partial card could not be completed (written by the worker); null unless partial.
     fail_reason: FailReason | None = None
+    # A waiting save the user wants made into a card first (migration 0020).
+    starred: bool = False
 
 
 class SaveDetailOut(SaveOut):
@@ -80,7 +83,8 @@ SAVE_COLUMNS = f"""
   r.id, r.source_url, coalesce(r.shortcode_key, r.shortcode) as shortcode, r.status, r.note,
   r.created_at, r.source_channel,
   coalesce(rc.thumbnail_path, r.thumbnail_path) as thumbnail_path,
-  {EFFECTIVE_TITLE} as title, rc.caption, {EFFECTIVE_CATEGORY} as category, rc.creator_handle,
+  {EFFECTIVE_TITLE} as title, coalesce(rc.caption, r.caption_hint) as caption,
+  {EFFECTIVE_CATEGORY} as category, rc.creator_handle, r.starred,
   rc.summary, rc.steps, rc.tags, rc.entities, coalesce(rc.media_status, 'pending') as media_status,
   case when r.status = 'pending' then (
     select j.stage from public.jobs j
@@ -148,7 +152,8 @@ def to_save(row: asyncpg.Record | dict[str, Any]) -> SaveOut:
         thumbnail_url=thumbnail_url(row["thumbnail_path"]), creator=row["creator_handle"],
         channel=_CHANNEL_OUT.get(row["source_channel"], "app_share"),  # type: ignore[arg-type]
         stage=stage if row["status"] == "pending" and stage in ENRICH_STAGES else None,
-        fail_reason=row.get("fail_reason") if row["status"] == "partial" else None)
+        fail_reason=row.get("fail_reason") if row["status"] == "partial" else None,
+        starred=bool(row.get("starred")))
 
 
 def to_save_detail(row: asyncpg.Record | dict[str, Any]) -> SaveDetailOut:

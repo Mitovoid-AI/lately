@@ -220,10 +220,15 @@ async def apply_plan(
     """Set a user's plan to pro (active) or free. Skipped for a `lifetime` plan and
     when `changed_at` is older than the update that last set the plan (a stale,
     out-of-order event; plan_changed_at = 'infinity' by hand pins a manual grant).
+    Then waiting saves are promoted as the plan allows (all of them on Pro).
     Returns the plan the profile has afterwards, or None when there is no such
     profile (nothing is ever inserted)."""
     plan: str | None = await con.fetchval(
         _APPLY_SQL, user_id, "pro" if active else "free", expires_at, changed_at)
+    if plan is not None:
+        # Upgrading makes every waiting save a card now (#56); on the free plan this
+        # promotes only what the month's limit has room for (usually nothing).
+        await con.execute("select public.promote_waiting_saves($1)", user_id)
     return plan
 
 

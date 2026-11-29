@@ -11,7 +11,7 @@ pytestmark = pytest.mark.db
 
 SAVE_KEYS = {"id", "source_url", "shortcode", "status", "note", "created_at", "title",
              "caption", "category", "thumbnail_url", "creator", "channel", "stage",
-             "fail_reason"}
+             "fail_reason", "starred"}
 
 
 def auth(token):

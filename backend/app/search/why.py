@@ -30,4 +30,6 @@ def build_why(card: Mapping[str, Any], parsed: ParsedQuery,
         why.append(f'your note: "{_clip(note)}"')
     elif "meaning" in matched_by:
         why.append("similar meaning")
+    elif "caption" in matched_by:  # a waiting save (#56): no card yet, its caption matched
+        why.append("in its caption")
     return why[:2]

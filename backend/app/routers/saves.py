@@ -15,7 +15,7 @@ import logging
 import time
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 import asyncpg
 from fastapi import APIRouter, HTTPException, Response
@@ -66,11 +66,10 @@ async def create_save(body: SaveRequest, user: CurrentUser) -> SaveResponse | JS
 
     try:
         try:
-            # The status of a new save is `pending` (its row is not visible to this
-            # statement's snapshot); a deduped save reports its existing row's.
+            # save_reel() reports the save's status: pending, or waiting when it is past
+            # the free plan's monthly limit (#56); a deduped save reports its existing row's.
             row = await pool().fetchrow(
-                "select s.reel_id, s.deduped, coalesce("
-                "(select r.status from public.reels r where r.id = s.reel_id), 'pending') as status "
+                "select s.reel_id, s.deduped, s.status "
                 "from public.save_reel($1, $2, $3, $4, $5) s",
                 uuid.UUID(user.id),
                 body.text,
@@ -81,7 +80,9 @@ async def create_save(body: SaveRequest, user: CurrentUser) -> SaveResponse | JS
         except asyncpg.PostgresError as exc:
             mapped = jobs_service.map_rpc_error(exc)
             if isinstance(mapped, jobs_service.QuotaExceeded):
-                raise api_error(429, "QUOTA_EXCEEDED", "Monthly save limit reached.") from exc
+                # Past the monthly limit a save waits; this is the waiting list being full.
+                raise api_error(429, "QUOTA_EXCEEDED",
+                                "Monthly save limit reached and the waiting list is full.") from exc
             if isinstance(mapped, jobs_service.RateLimited):
                 raise api_error(429, "RATE_LIMITED", "Too many saves right now.") from exc
             if isinstance(mapped, jobs_service.BadUrl):
@@ -108,13 +109,27 @@ async def list_saves(
     before: datetime | None = None,
     limit: int = 25,
     category: str | None = None,
+    status: Literal["waiting"] | None = None,
 ) -> list[SaveOut]:
-    """Keyset-paginated list, newest first (`before` = created_at cursor)."""
+    """Keyset-paginated list, newest first (`before` = created_at cursor). Waiting
+    saves (#56) are not cards and are left out; `status=waiting` lists only them,
+    all of them (at most 100), in the order they will be made into cards: starred
+    first, then oldest first."""
+    if status == "waiting":
+        rows = await pool().fetch(
+            f"""
+            select {SAVE_COLUMNS} {SAVE_FROM}
+            where r.auth_user_id = $1 and r.status = 'waiting'
+            order by r.starred desc, r.created_at, r.id
+            limit 200
+            """,
+            uuid.UUID(user.id))
+        return [to_save(r) for r in rows]
     limit = max(1, min(limit, 100))
     rows = await pool().fetch(
         f"""
         select {SAVE_COLUMNS} {SAVE_FROM}
-        where r.auth_user_id = $1
+        where r.auth_user_id = $1 and r.status <> 'waiting'
           and ($2::timestamptz is null or r.created_at < $2)
           and ($4::text is null or {EFFECTIVE_CATEGORY} = $4)
         order by r.created_at desc
@@ -159,7 +174,8 @@ async def get_save(save_id: uuid.UUID, user: CurrentUser) -> SaveDetailOut:
 
 
 # PATCH field → the reels column it writes (fixed names: never built from input).
-_EDIT_COLUMNS = {"note": "note", "title": "title_override", "category": "category_override"}
+_EDIT_COLUMNS = {"note": "note", "title": "title_override", "category": "category_override",
+                 "starred": "starred"}
 
 
 @router.get("/{save_id}/stacks", response_model=list[uuid.UUID])
@@ -192,7 +208,8 @@ async def edit_save(save_id: uuid.UUID, body: SaveEditRequest, user: CurrentUser
     """
     uid = uuid.UUID(user.id)
     fields = [f for f in _EDIT_COLUMNS if f in body.model_fields_set]
-    values = [getattr(body, f) or None for f in fields]
+    # A blank note or title, or a null category, clears it; starred is a plain flag.
+    values = [getattr(body, f) if f == "starred" else getattr(body, f) or None for f in fields]
     sets = ", ".join(f"{_EDIT_COLUMNS[f]} = ${i}" for i, f in enumerate(fields, start=3))
     async with pool().acquire() as con, con.transaction():
         status = await con.fetchval(
@@ -318,7 +335,8 @@ async def retry_enrichment(reel_id: uuid.UUID, user: CurrentUser) -> dict[str, s
             "select status, shortcode_key from public.reels "
             "where id = $1 and auth_user_id = $2 for update",
             reel_id, uid)
-        if reel is None or reel["status"] == "enriched":
+        # A waiting save (#56) becomes a card when the month's limit allows, never by retry.
+        if reel is None or reel["status"] in ("enriched", "waiting"):
             raise api_error(404, "NOT_FOUND", "Nothing to retry for this save.")
         moved = await con.fetchval(
             """

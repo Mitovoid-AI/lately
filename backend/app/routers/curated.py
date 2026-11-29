@@ -128,7 +128,7 @@ def _sections(saves: list[SaveOut], now: datetime) -> list[CuratedSection]:
 async def get_curated(user: CurrentUser, tz: ClientTimezone) -> CuratedFeed:
     rows = await pool().fetch(
         f"""select {SAVE_COLUMNS} {SAVE_FROM}
-            where r.auth_user_id = $1
+            where r.auth_user_id = $1 and r.status <> 'waiting'  -- not cards yet (#56)
             order by r.created_at desc, r.id
             limit {_WINDOW}""",
         uuid.UUID(user.id))

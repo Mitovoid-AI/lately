@@ -2,7 +2,9 @@
 
 Three legs over one user's saves — keyword (weighted `tsvector`), fuzzy
 (`pg_trgm` word similarity) and meaning (pgvector exact scan) — fused with
-reciprocal rank fusion in Python.
+reciprocal rank fusion in Python. A fourth, `caption`, finds waiting saves (#56:
+kept past the free monthly limit, no card yet) by plain text: every query word
+in the caption the door delivered.
 
 The SQL from §5 is split in two statements so the keyword and fuzzy legs never
 wait on the query embedding: `lexical_rows` runs while the embedding is in
@@ -30,14 +32,15 @@ from ..services.saves_view import EFFECTIVE_CATEGORY, TRUSTED_CARD
 from .embed import to_pgvector
 from .query import ParsedQuery
 
-ALL_LEGS: frozenset[str] = frozenset({"keyword", "fuzzy", "meaning"})
-LEG_ORDER: tuple[str, ...] = ("keyword", "meaning", "fuzzy")
+ALL_LEGS: frozenset[str] = frozenset({"keyword", "fuzzy", "meaning", "caption"})
+LEG_ORDER: tuple[str, ...] = ("keyword", "meaning", "fuzzy", "caption")
 
 RRF_K = 60
-WEIGHTS: dict[str, float] = {"keyword": 1.0, "meaning": 1.0, "fuzzy": 0.7}
+# caption: a waiting save's own caption (#56), plain text, every query word in it.
+WEIGHTS: dict[str, float] = {"keyword": 1.0, "meaning": 1.0, "fuzzy": 0.7, "caption": 0.7}
 HINT_BOOST = 0.008
 FUSED_CAP = 30
-KEYWORD_LIMIT, FUZZY_LIMIT, MEANING_LIMIT = 50, 20, 50
+KEYWORD_LIMIT, FUZZY_LIMIT, MEANING_LIMIT, CAPTION_LIMIT = 50, 20, 50, 20
 
 
 @dataclass(frozen=True)
@@ -75,7 +78,7 @@ mine as (
          or r.created_at < ($2::jsonb->>'saved_before')::timestamptz)
 )"""
 
-# $3 normalized query text · $4 keyword leg on · $5 fuzzy leg on
+# $3 normalized query text · $4 keyword leg on · $5 fuzzy leg on · $6 caption leg on
 LEXICAL_SQL = f"""
 with q as (
   select websearch_to_tsquery('english', $3) as tq
@@ -84,7 +87,8 @@ with q as (
          coalesce(rc.tsv, ''::tsvector) || coalesce(r.note_tsv, ''::tsvector)
            || coalesce(r.override_tsv, ''::tsvector)                      as doc,
          coalesce(rc.match_text, '') || ' ' || coalesce(r.note, '')
-           || ' ' || coalesce(r.title_override, '')                       as match_text''')},
+           || ' ' || coalesce(r.title_override, '')                       as match_text,
+         r.status, lower(r.caption_hint)                                   as caption_hint''')},
 kw as (
   select m.id, row_number() over (order by ts_rank_cd(m.doc, q.tq) desc, m.created_at desc) as rk
   from mine m, q
@@ -98,11 +102,21 @@ fz as (
   from mine m
   where $5::boolean and $3 <% m.match_text
   order by rk limit {FUZZY_LIMIT}
+),
+cap as (
+  select m.id, row_number() over (order by m.created_at desc) as rk
+  from mine m
+  where $6::boolean and m.status = 'waiting' and m.caption_hint is not null
+    and $3 <> ''
+    and not exists (select 1 from regexp_split_to_table($3, '[[:space:]]+') w
+                    where w <> '' and strpos(m.caption_hint, w) = 0)
+  order by rk limit {CAPTION_LIMIT}
 )
 select x.id, x.src, x.rk, m.created_at, m.category, m.entity_names
 from (
   select id, rk, 'keyword' as src from kw
   union all select id, rk, 'fuzzy' from fz
+  union all select id, rk, 'caption' from cap
 ) x
 join mine m using (id)
 """
@@ -176,11 +190,11 @@ def prune_meaning(rows: Sequence[LegRow], *, spread: float | None,
 async def lexical_rows(db: asyncpg.Pool, user_id: UUID, parsed: ParsedQuery, *,
                        category: str | None = None,
                        legs: frozenset[str] = ALL_LEGS) -> list[LegRow]:
-    kw, fz = "keyword" in legs, "fuzzy" in legs
-    if not parsed.text or not (kw or fz):
+    kw, fz, cap = "keyword" in legs, "fuzzy" in legs, "caption" in legs
+    if not parsed.text or not (kw or fz or cap):
         return []
     return _rows(await db.fetch(LEXICAL_SQL, user_id, _filters(parsed, category),
-                                parsed.text, kw, fz))
+                                parsed.text, kw, fz, cap))
 
 
 async def meaning_rows(db: asyncpg.Pool, user_id: UUID, parsed: ParsedQuery,

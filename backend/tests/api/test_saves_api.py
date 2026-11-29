@@ -59,14 +59,22 @@ async def test_post_saves_accepts_share_link_and_igsh_params(client, make_user, 
         assert r.status_code == 201, (text, r.text)
 
 
-async def test_post_saves_429_quota(client, make_user, jwt_for, db):
+async def test_post_saves_past_the_quota_waits_then_429_when_the_waiting_list_is_full(
+        client, make_user, jwt_for, db):
     uid = await make_user()
     await db.execute("insert into public.profiles (id, saves_free_limit) values ($1, 1) "
                      "on conflict (id) do update set saves_free_limit = excluded.saves_free_limit", uid)
     headers = auth(jwt_for(uid))
     assert (await client.post("/saves", json={"text": reel_url("QA1")}, headers=headers)
-            ).status_code == 201
+            ).json()["status"] == "pending"
     r = await client.post("/saves", json={"text": reel_url("QA2")}, headers=headers)
+    assert r.status_code == 201 and r.json()["status"] == "waiting"
+    # 99 more waiting: the waiting list holds 100, so the next one is refused.
+    await db.execute(
+        "insert into public.reels (auth_user_id, source_url, shortcode_key, status) "
+        "select $1, 'https://www.instagram.com/reel/WFILL' || g || '/', 'WFILL' || g, 'waiting' "
+        "from generate_series(1, 99) g", uid)
+    r = await client.post("/saves", json={"text": reel_url("QA3")}, headers=headers)
     assert r.status_code == 429
     assert r.json()["error"]["code"] == "QUOTA_EXCEEDED"
 
