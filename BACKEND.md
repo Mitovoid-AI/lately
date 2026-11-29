@@ -165,8 +165,7 @@ Current state (migration 0002): RLS closed to public roles, everything through
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   plan text not null default 'free' check (plan in ('free','pro','lifetime')),
-  saves_this_month int not null default 0,
-  quota_reset_at timestamptz,
+  -- saves this month are counted from save_events, not stored (0017 dropped the old columns)
   saves_free_limit int not null default 20
 );
 
