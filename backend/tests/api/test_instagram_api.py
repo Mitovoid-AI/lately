@@ -448,8 +448,10 @@ async def test_pro_is_held_to_its_own_limit_not_the_free_one(send, graph, db, li
     await send(dm("9001", reel("PRO2")))
     assert [t for _, t in graph.sent] == [instagram.SAVED, instagram.SAVED]
     # Near Pro's 500 the count shows, without "free" and without a Pro offer (#60).
-    await db.execute("insert into public.save_events (auth_user_id) "
-                     "select $1::uuid from generate_series(1, 497)", uid)  # 499 used
+    # 499 used; made two hours ago, so they don't trip the hourly rate limit as well.
+    await db.execute("insert into public.save_events (auth_user_id, created_at) "
+                     "select $1::uuid, greatest(date_trunc('month', now()), now() - interval '2 hours') "
+                     "from generate_series(1, 497)", uid)
     graph.clear()
     await send(dm("9001", reel("PRO3")))
     await send(dm("9001", reel("PRO4")))

@@ -52,9 +52,12 @@ async def test_monthly_save_limit(db, plan, expires, limit):
 
 
 async def fill_month(db, uid, n):
-    """n saves already counted this month, as save_reel() counts them (save_events)."""
-    await db.execute("insert into public.save_events (auth_user_id) "
-                     "select $1::uuid from generate_series(1, $2::int)", uid, n)
+    """n saves already counted this month, as save_reel() counts them (save_events). Made
+    two hours ago, so they don't count toward the hourly rate limit too (only in a month's
+    first hour, when this month has no "two hours ago", do they)."""
+    await db.execute("insert into public.save_events (auth_user_id, created_at) "
+                     "select $1::uuid, greatest(date_trunc('month', now()), now() - interval '2 hours') "
+                     "from generate_series(1, $2::int)", uid, n)
 
 
 async def test_pro_gets_500_saves_a_month_whatever_the_free_limit(db, make_user, set_plan):
