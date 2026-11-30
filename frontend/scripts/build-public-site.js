@@ -414,16 +414,17 @@ ${phone("duo-stacks", "stacks-light", "Lately's Stacks screen: Food and coffee, 
 <section class="agents wrap" id="agents">
 <div class="band">
 <div class="agents-text">
-<p class="status status-soon">Coming soon to ${app} Pro</p>
+<p class="status status-live">New in ${app} Pro</p>
 <h2 class="display"><span class="bold">Ask your AI</span><span class="thin">about your saves</span></h2>
-<p class="lede">&ldquo;Plan my Goa trip from my saved reels.&rdquo; ${app} Pro will come with a read-only key and an MCP server, so Claude, or any agent that speaks MCP, can search your saves and use them.</p>
+<p class="lede">&ldquo;Plan my Goa trip from my saved reels.&rdquo; Make a read-only key in the app and connect Claude, or any agent that speaks MCP. It searches your saves and builds on them.</p>
 <ul class="perks">
 <li><strong>Read-only.</strong> <span>An agent can read your cards and notes. It can never change or delete anything.</span></li>
 <li><strong>Your key, your call.</strong> <span>Revoke it in the app and it stops working at once.</span></li>
+<li><strong>Set up in a minute.</strong> <span>In the app: Account and settings, then API keys under Developer, then Create key. Add ${app} to Claude as an MCP server with that key: one command in Claude Code, or a short config entry in Claude Desktop. Scripts can use the same key with the read-only API.</span></li>
 </ul>
 </div>
-<figure class="chat reveal" role="img" aria-label="Illustration of the planned feature: you ask an agent to plan a Goa trip from your saved reels; it searches your ${app} saves and answers with a three-day plan built from them.">
-<p class="chat-label">Illustration: not built yet</p>
+<figure class="chat reveal" role="img" aria-label="Example: you ask an agent to plan a Goa trip from your saved reels; it searches your ${app} saves and answers with a three-day plan built from them.">
+<p class="chat-label">Example conversation</p>
 <p class="c c-you">Plan my Goa trip from my saved reels.</p>
 <p class="c-tool"><code>search_saves("goa")</code><span>6 saves</span></p>
 <div class="c c-ai"><p>You saved 6 reels about Goa. Here's a 3-day plan around them:</p><ol><li><strong>Day 1.</strong> Chapora Fort at sunset, then the fish thali place you saved.</li><li><strong>Day 2.</strong> The garden caf&eacute; in Assagao. Rent a scooter: your note says ask for the weekly rate.</li><li><strong>Day 3.</strong> The two beach shacks in Palolem. Both are cash only.</li></ol></div>
@@ -437,7 +438,7 @@ ${phone("duo-stacks", "stacks-light", "Lately's Stacks screen: Food and coffee, 
 <p class="meta">${dl.facts}</p>
 <dl class="plans">
 <div><dt>Free</dt><dd>20 saves a month. Cards, search, stacks and dark mode: all of it.</dd></div>
-<div><dt>${app} Pro</dt><dd>No monthly limit on saves. Agent access when it ships.</dd></div>
+<div><dt>${app} Pro</dt><dd>No monthly limit on saves, plus read-only keys so Claude and other agents can use your saves.</dd></div>
 </dl>
 <p class="fine">Android only for now. This is the test build from GitHub; a Google Play listing is on the way. The first time, Android asks you to allow installs from your browser.</p>
 </div>
@@ -899,7 +900,7 @@ section[id] { scroll-margin-top: 12px; }
 .b-reel span { display: block; padding: 8px 6px 3px; font-size: 0.8125rem; }
 .dm-note { align-self: flex-end; margin: -4px 6px 0; color: var(--ink-2); font-size: 0.75rem; }
 
-/* Agents (coming soon) */
+/* Agents (Lately Pro: API keys and the MCP server) */
 .agents { padding-top: 24px; padding-bottom: 24px; }
 .band {
   display: grid; gap: 40px; padding: 44px 20px; border-radius: 28px; border: 1px solid var(--band-edge);
@@ -908,7 +909,7 @@ section[id] { scroll-margin-top: 12px; }
 .band h2 { font-size: clamp(2.2rem, 9.2vw, 4rem); }
 .band .lede, .band .perks span { color: var(--band-ink-2); }
 .band :focus-visible { outline-color: var(--band-ink); }
-.status-soon { background: var(--accent); color: var(--on-accent); }
+.status-live { background: var(--accent); color: var(--on-accent); }
 .chat {
   margin: 0; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 22px;
   border: 1px solid var(--band-line); background: var(--band-2); font-size: 0.9375rem; line-height: 1.5;

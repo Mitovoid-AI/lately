@@ -326,7 +326,7 @@ section[id] { scroll-margin-top: 12px; }
 .b-reel span { display: block; padding: 8px 6px 3px; font-size: 0.8125rem; }
 .dm-note { align-self: flex-end; margin: -4px 6px 0; color: var(--ink-2); font-size: 0.75rem; }
 
-/* Agents (coming soon) */
+/* Agents (Lately Pro: API keys and the MCP server) */
 .agents { padding-top: 24px; padding-bottom: 24px; }
 .band {
   display: grid; gap: 40px; padding: 44px 20px; border-radius: 28px; border: 1px solid var(--band-edge);
@@ -335,7 +335,7 @@ section[id] { scroll-margin-top: 12px; }
 .band h2 { font-size: clamp(2.2rem, 9.2vw, 4rem); }
 .band .lede, .band .perks span { color: var(--band-ink-2); }
 .band :focus-visible { outline-color: var(--band-ink); }
-.status-soon { background: var(--accent); color: var(--on-accent); }
+.status-live { background: var(--accent); color: var(--on-accent); }
 .chat {
   margin: 0; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 22px;
   border: 1px solid var(--band-line); background: var(--band-2); font-size: 0.9375rem; line-height: 1.5;
