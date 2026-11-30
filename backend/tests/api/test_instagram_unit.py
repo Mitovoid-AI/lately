@@ -1,6 +1,7 @@
 """Instagram DM door, no database: signature, codes, payload parsing, link finding
 and the reply sender (services/instagram.py)."""
 
+import base64
 import hashlib
 import hmac
 import json
@@ -273,6 +274,25 @@ def test_a_shared_post_has_no_link_but_has_a_media_id():
     assert instagram.post_media_ids(msg("", shared_post("not-a-number"))) == []
     assert instagram.post_media_ids(msg("", (
         {"type": "ig_reel", "payload": {"ig_post_media_id": "1"}},))) == []
+    # Instagram's "<media id>_<owner id>" form is a media id too.
+    assert instagram.post_media_ids(msg("", shared_post("4040867082617970781_25025320"))) == [
+        "4040867082617970781_25025320"]
+    assert instagram.post_media_ids(msg("", shared_post("12_ab"))) == []
+
+
+def test_instagrams_media_id_decodes_to_the_posts_link_code():
+    # A real pair: the public reel instagram.com/reel/DgUCzPEA2Bd/ has media id
+    # 4040867082617970781 (it is that id in base 64).
+    assert instagram.shortcode_from_media_id("4040867082617970781") == "DgUCzPEA2Bd"
+    assert instagram.shortcode_from_media_id("4040867082617970781_25025320") == "DgUCzPEA2Bd"
+    # It is the exact inverse of reading a code as base 64 (the standard decoding).
+    for media_id in (1000000000000000000, 3523419781612497201, 4611686018427387903):
+        code = instagram.shortcode_from_media_id(str(media_id))
+        raw = base64.b64decode("A" * (12 - len(code)) + code, b"-_")
+        assert int.from_bytes(raw, "big") == media_id
+    # Graph API ids (17 digits) are another numbering: no link can be made from them.
+    for other in ("18139494541428835", "17841400000000001", "", "abc", "99999999999999999999"):
+        assert instagram.shortcode_from_media_id(other) is None
 
 
 @pytest.fixture

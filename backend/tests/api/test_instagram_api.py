@@ -504,6 +504,25 @@ async def test_a_shared_post_is_saved_when_meta_gives_its_link(send, graph, db, 
     assert [s["source_url"] for s in await saves_of(db, uid)] == ["https://www.instagram.com/p/POSTOK1/"]
 
 
+@pytest.mark.parametrize("media_id", ["4040867082617970781", "4040867082617970781_25025320"])
+async def test_a_shared_post_with_instagrams_media_id_is_saved_without_asking_meta(
+        send, graph, db, linked, media_id, caplog):
+    """Meta's lookup refuses other accounts' posts, so the link is decoded from the id."""
+    uid, _ = await linked("9001")
+    with caplog.at_level(logging.WARNING):
+        await send(dm("9001", attachments=_shared_post(media_id)))
+    assert graph.sent == [("9001", instagram.SAVED)]
+    assert graph.lookups == []
+    (save,) = await saves_of(db, uid)
+    assert save["source_url"] == "https://www.instagram.com/p/DgUCzPEA2Bd/"
+    assert save["source_channel"] == "telegram" and save["status"] == "pending"
+    assert await db.fetchval("select caption_hint from public.reels where id = $1",
+                             save["id"]) == "Rough week"
+    # The log says which numbering Meta used (its shape), never the id itself.
+    assert "instagram shared post: media id of 19 digits" in caplog.text
+    assert media_id not in caplog.text
+
+
 async def test_a_shared_post_meta_wont_resolve_asks_for_the_post_link(send, graph, db, linked):
     uid, _ = await linked("9001")
     await send(dm("9001", attachments=_shared_post()))

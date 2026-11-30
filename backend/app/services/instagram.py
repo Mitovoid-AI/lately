@@ -91,8 +91,9 @@ NO_REEL = ("I couldn't find a reel in that message. In Instagram, tap Share on a
 ASK_FOR_LINK = ("I couldn't get the reel's link from that. In Instagram, tap Share on the "
                 "reel, then Copy link, and send me the link.")
 # A shared post (photo or carousel) arrives as an `ig_post` attachment: a media id, the
-# caption and a temporary CDN image URL, never its instagram.com/p/ link. When asking Meta
-# for the link by the media id doesn't work either, the sender is asked for it.
+# caption and a temporary CDN image URL, never its instagram.com/p/ link. Instagram's own
+# media id decodes to the link (shortcode_from_media_id); any other id is looked up with
+# Meta, which answers only for the bot's own posts. Failing both, the sender is asked.
 ASK_FOR_POST_LINK = ("Instagram doesn't send a post's link in messages. On the post, tap "
                      "Share, then Copy link, and send me the link.")
 POST_LOOKUP_TIMEOUT_S = 5.0  # inside the webhook's answer, so short
@@ -254,16 +255,49 @@ def find_link(msg: Incoming) -> tuple[str | None, bool]:
     return None, other
 
 
+_MEDIA_ID_RE = re.compile(r"^\d{1,25}(?:_\d{1,25})?$")
+
+
 def post_media_ids(msg: Incoming) -> list[str]:
-    """The `ig_post_media_id` of each shared post (`ig_post` attachment), digits only."""
+    """The `ig_post_media_id` of each shared post (`ig_post` attachment): digits, or
+    Instagram's "<media id>_<owner id>" form."""
     ids = []
     for a in msg.attachments:
         payload = a.get("payload")
         if a.get("type") == "ig_post" and isinstance(payload, dict):
             media_id = str(payload.get("ig_post_media_id") or "").strip()
-            if media_id.isdigit():
+            if _MEDIA_ID_RE.match(media_id):
                 ids.append(media_id)
     return ids
+
+
+# Instagram's link code is its own media id written in base 64 with this alphabet
+# (instagram.com/p/<code>/ for posts and reels alike).
+_SHORTCODE_ALPHABET = ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+
+
+def shortcode_from_media_id(media_id: str) -> str | None:
+    """The post's link code from Instagram's own media id (the number before any
+    "_<owner id>"), worked out here with no API call. Only for ids in that numbering:
+    19 digits for every post since 2015. Graph API ids are a separate, shorter (17-digit)
+    numbering that can't be turned into a link: None."""
+    pk = media_id.split("_", 1)[0]
+    if not pk.isdigit():
+        return None
+    n = int(pk)
+    if not 10**18 <= n < 2**63:
+        return None
+    code = ""
+    while n:
+        n, r = divmod(n, 64)
+        code = _SHORTCODE_ALPHABET[r] + code
+    return code
+
+
+def _id_shape(media_id: str) -> str:
+    """"19 digits", "19 digits + owner": for the log, so we learn which numbering Meta uses."""
+    pk, _, owner = media_id.partition("_")
+    return f"{len(pk)} digits" + (" + owner" if owner else "")
 
 
 async def post_link(media_id: str) -> str | None:
@@ -359,6 +393,13 @@ async def handle_message(db: asyncpg.Pool, msg: Incoming) -> str | None:
         return NOT_A_REEL
     shared_posts = post_media_ids(msg)
     for media_id in shared_posts:
+        # WARNING so it shows in the API log: which id numbering Meta sends for posts.
+        log.warning("instagram shared post: media id of %s", _id_shape(media_id))
+        if (code := shortcode_from_media_id(media_id)) is not None:
+            return await _save(db, msg.sender, user_id, f"https://www.instagram.com/p/{code}/",
+                               shared_caption(msg))
+        # Meta answers this lookup only for the bot account's own posts (tested 2026-11-30:
+        # another account's post is "code 100, subcode 33, missing permissions").
         if (post_url := await post_link(media_id)) is not None:
             return await _save(db, msg.sender, user_id, post_url, shared_caption(msg))
     if msg.attachments:
