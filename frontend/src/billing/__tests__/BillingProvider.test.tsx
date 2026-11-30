@@ -226,9 +226,9 @@ describe("the stand-in stores", () => {
     expect(await billing.managementUrl()).toBeNull();
   });
 
-  test("a lifetime grant isn't a store subscription: nothing for the store to report or restore", async () => {
+  test("a Pro Max grant isn't a store subscription: nothing for the store to report or restore", async () => {
     const api = demoApi();
-    api.setPlan("lifetime");
+    api.setPlan("max");
     const billing = createDemoBilling(api, { delayMs: 0 });
     expect(await billing.isProActive()).toBe(false);
     expect(await billing.restore()).toBe(false);
@@ -264,7 +264,7 @@ describe("the stand-in stores", () => {
   test("the unavailable store shows plans but sells nothing", async () => {
     const billing = createUnavailableBilling();
     expect(billing.kind).toBe("unavailable");
-    expect((await billing.getPlans()).map((p) => p.price)).toEqual(["$29.99", "$3.99"]);
+    expect((await billing.getPlans()).map((p) => p.price)).toEqual(["$39.99", "$4.99"]);
     await expect(billing.purchase("yearly")).rejects.toThrow("Purchases aren't available in this build.");
     expect(await billing.restore()).toBe(false);
     expect(await billing.isProActive()).toBe(false);

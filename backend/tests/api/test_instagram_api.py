@@ -439,14 +439,23 @@ async def test_the_saved_reply_counts_down_the_last_free_saves(send, graph, db, 
         f"{instagram.SAVED} That was your last free save this month."]
 
 
-async def test_pro_gets_no_saves_left_count(send, graph, db, linked):
+async def test_pro_is_held_to_its_own_limit_not_the_free_one(send, graph, db, linked):
     uid, _ = await linked("9001")
     await db.execute("insert into public.profiles (id, plan, saves_free_limit) values "
-                     "($1, 'lifetime', 1) on conflict (id) do update set plan = 'lifetime', "
+                     "($1, 'pro', 1) on conflict (id) do update set plan = 'pro', "
                      "saves_free_limit = 1", uid)
     await send(dm("9001", reel("PRO1")))
     await send(dm("9001", reel("PRO2")))
     assert [t for _, t in graph.sent] == [instagram.SAVED, instagram.SAVED]
+    # Near Pro's 500 the count shows, without "free" and without a Pro offer (#60).
+    await db.execute("insert into public.save_events (auth_user_id) "
+                     "select $1::uuid from generate_series(1, 497)", uid)  # 499 used
+    graph.clear()
+    await send(dm("9001", reel("PRO3")))
+    await send(dm("9001", reel("PRO4")))
+    assert [t for _, t in graph.sent] == [
+        f"{instagram.SAVED} That was your last save this month.",
+        instagram.WAITING_PAID.format(limit=500, date=_next_month_label())]
 
 
 async def test_a_waiting_dm_save_keeps_its_caption(client, send, graph, db, linked):

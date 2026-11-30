@@ -1,5 +1,6 @@
 // Demo implementation of the API contract: in-memory, seeded with the Stitch content.
 // Mutations last until reload; preferences persist on the device.
+import { MONTHLY_SAVES } from "../billing/plans";
 import { curatedDate } from "../lib/dates";
 import { readInstagramLink } from "../lib/instagram";
 import { matchSaves } from "../lib/search";
@@ -225,8 +226,8 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
       if (read.kind === "not_reel") throw new ApiError("BAD_URL", 422, "That link isn't a reel or post.");
       // A /share/ link has no shortcode until the server resolves it; demo keys it by its id.
       const link = { url: read.url, shortcode: read.shortcode ?? read.url.split("/share/")[1] };
-      // Pro has no monthly cap. On the free plan the QUOTA sample link is past this month's limit,
-      // so it waits (no card yet), and WAITFULL finds the waiting list full.
+      // A paid plan's demo month is nowhere near its limit. On the free plan the QUOTA sample link
+      // is past this month's limit, so it waits (no card yet), and WAITFULL finds the list full.
       if (link.shortcode === "WAITFULL" && plan === "free") {
         throw new ApiError("QUOTA_EXCEEDED", 429, "Monthly save limit reached and the waiting list is full.");
       }
@@ -341,7 +342,7 @@ export function createDemoApi(opts: { now?: () => number; storage?: KeyValueStor
         saves_this_month: saves.filter((s) => Date.parse(s.created_at) >= monthStart && s.status !== "waiting").length,
         waiting_count: saves.filter((s) => s.status === "waiting").length,
         waiting_limit: 100,
-        saves_limit: 20,
+        saves_limit: MONTHLY_SAVES[plan],
         resets_on: next.toISOString().slice(0, 10),
         total_saves: saves.length,
         stacks_count: stacks.length,

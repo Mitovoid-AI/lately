@@ -112,8 +112,8 @@ async def test_rename_remove_delete_and_keep_all_stick(client, db, make_user, jw
 async def test_at_most_twelve_auto_stacks(db, make_user):
     uid = await make_user()
     # 42 cards: more than a month's free saves.
-    await db.execute("insert into public.profiles (id, plan) values ($1, 'lifetime') "
-                     "on conflict (id) do update set plan = 'lifetime'", uid)
+    await db.execute("insert into public.profiles (id, plan) values ($1, 'pro') "
+                     "on conflict (id) do update set plan = 'pro'", uid)
     for t in range(14):
         for i in range(3):
             await _card(db, uid, f"T{t}N{i}", [f"theme{t:02d}"], "Watch Later")

@@ -91,7 +91,7 @@ export function WaitingBanner({ title, subtitle, onShow }: { title: string; subt
 /** How few free saves left makes Home mention Pro. */
 export const QUOTA_BANNER_AT = 3;
 
-/** The free plan running low: a slim nudge toward Pro (never shown on Pro or Lifetime). */
+/** The free plan running low: a slim nudge toward Pro (never shown on a paid plan). */
 export function QuotaBanner({ left, onUpgrade }: { left: number; onUpgrade: () => void }) {
   const { colors } = useTheme();
   return (

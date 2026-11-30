@@ -61,11 +61,11 @@ const ARCHIVE_SUBTITLE: Record<ExportPhase, string> = {
 /**
  * Deleting the account doesn't stop a Google Play subscription: say so before it happens.
  * Plainly when the server or the store says Pro; as an "if" for anyone else on a build that can
- * sell (not lifetime), since a subscription still being synced, or in account hold, reads as free.
+ * sell (not a Pro Max grant), since a subscription still being synced, or in account hold, reads as free.
  */
 function subscriptionNote(plan: Me["plan"] | undefined, storeSaysPro: boolean, canSubscribe: boolean): string {
   if (plan === "pro" || storeSaysPro) return " Deleting your account doesn't cancel your Google Play subscription. Cancel it in Google Play first.";
-  if (plan !== "lifetime" && canSubscribe) return " If you subscribed to Lately Pro, deleting your account doesn't cancel it. Cancel it in Google Play first.";
+  if (plan !== "max" && canSubscribe) return " If you subscribed to Lately Pro, deleting your account doesn't cancel it. Cancel it in Google Play first.";
   return "";
 }
 

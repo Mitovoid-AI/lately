@@ -24,7 +24,7 @@ export function reminderBody(waiting: number, limit: number): string {
   return `${ready} of your ${waiting} waiting reels are ready.`;
 }
 
-/** 9:00 local time on the day the free saves reset (Me.resets_on, "YYYY-MM-DD"). */
+/** 9:00 local time on the day the month's saves reset (Me.resets_on, "YYYY-MM-DD"). */
 export function reminderDate(resetsOn: string): Date {
   const [y, m, d] = resetsOn.slice(0, 10).split("-").map(Number);
   return new Date(y, m - 1, d, REMINDER_HOUR, 0, 0, 0);
@@ -33,8 +33,8 @@ export function reminderDate(resetsOn: string): Date {
 type Plan = Pick<Me, "plan" | "saves_limit" | "resets_on" | "waiting_count">;
 
 /**
- * Brings the scheduled reminder in line with `me`: one reminder while a free account has waiting
- * saves, none otherwise (Pro makes them cards at once). Asks for notification permission the
+ * Brings the scheduled reminder in line with `me`: one reminder while the account has waiting
+ * saves (on any plan: every plan has a monthly limit, #60), none otherwise. Asks for notification permission the
  * first time there is something to remind about, and never again after a no. Never throws.
  */
 export async function syncWaitingReminder(me: Plan, store: KeyValueStore, now = Date.now()): Promise<"scheduled" | "cleared" | "skipped"> {
@@ -43,7 +43,7 @@ export async function syncWaitingReminder(me: Plan, store: KeyValueStore, now = 
     await Notifications.cancelScheduledNotificationAsync(REMINDER_ID);
     const waiting = me.waiting_count ?? 0;
     const when = reminderDate(me.resets_on);
-    if (me.plan !== "free" || waiting === 0 || when.getTime() <= now) return "cleared";
+    if (waiting === 0 || when.getTime() <= now) return "cleared";
     let { granted, canAskAgain } = await Notifications.getPermissionsAsync();
     if (!granted && canAskAgain && !(await readJson<boolean>(store, ASKED_KEY, false))) {
       await writeJson(store, ASKED_KEY, true);

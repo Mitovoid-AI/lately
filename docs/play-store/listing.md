@@ -64,8 +64,8 @@ Keep things in order
 
 Free and Pro
 • The free plan includes 20 saves a month.
-• Lately Pro removes the monthly limit. Everything else works the same on both plans.
-• In the US, Lately Pro is $3.99 a month or $29.99 a year (plus any sales tax). The yearly plan starts with a 7-day free trial if your Google account hasn't had Lately Pro before. Prices for other countries are shown in the app before you buy.
+• Lately Pro gives you 500 saves a month, plus read-only keys so agents like Claude can use your saves. Everything else works the same on both plans.
+• In the US, Lately Pro is $4.99 a month or $39.99 a year (plus any sales tax); in India, ₹149 a month or ₹999 a year. The yearly plan starts with a 7-day free trial if your Google account hasn't had Lately Pro before. Prices for other countries are shown in the app before you buy.
 • Subscriptions renew automatically until you cancel them in Google Play.
 
 Your data
@@ -103,20 +103,21 @@ What each line rests on:
 
 Notes on the text:
 
-- The Pro price is the US price. Google converts it for other countries, so the description
-  says other prices are shown in the app. If you change prices in Play Console, change this
+- The Pro prices are the US and Indian prices (India is set by hand in Play Console, #60).
+  Google converts the US price for other countries, so the description says other prices are
+  shown in the app. If you change prices in Play Console, change this
   paragraph the same day. If you would rather keep prices out of the listing, delete the
   third "Free and Pro" bullet; the in-app paywall already shows the terms the
   [Subscriptions policy](https://support.google.com/googleplay/android-developer/answer/9900533) asks for.
-- The free plan's limit can change (`frontend/legal/terms.md`, "Plans and limits"). Update
-  "20 saves a month" if it does.
+- The plans' limits can change (`frontend/legal/terms.md`, "Plans and limits"). Update
+  "20 saves a month" and "500 saves a month" if they do.
 - No testimonials, ratings, rankings or "best/#1" words, per the Metadata policy.
 
 ## Release notes (version 1.0.0)
 
 <!-- field:notes -->
 ```text
-First release. Share a reel from Instagram, or paste a link, and Lately turns it into a card with a title, summary, tips, places and tags. Find it later by typing what you remember, group saves into stacks, and download or delete your data at any time. The free plan includes 20 saves a month; Lately Pro removes the limit.
+First release. Share a reel from Instagram, or paste a link, and Lately turns it into a card with a title, summary, tips, places and tags. Find it later by typing what you remember, group saves into stacks, and download or delete your data at any time. The free plan includes 20 saves a month; Lately Pro gives you 500.
 ```
 
 ## Category, tags and contact details

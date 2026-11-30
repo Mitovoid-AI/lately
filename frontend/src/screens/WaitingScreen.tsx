@@ -30,9 +30,9 @@ const byTurn = (a: Save, b: Save) =>
   Number(!!b.starred) - Number(!!a.starred) || Date.parse(a.created_at) - Date.parse(b.created_at);
 
 /**
- * Reels kept past the month's free saves (#56): none of them is a card yet. Each shows its caption
+ * Reels kept past the month's saves (#56): none of them is a card yet. Each shows its caption
  * (from an Instagram message) or its link, with a lock; a star moves it to the front of the queue,
- * and it can be deleted. They become cards on the 1st, starred first, or all at once with Pro.
+ * and it can be deleted. They become cards on the 1st, starred first, or (from free) now with Pro.
  */
 export function WaitingScreen() {
   const { colors } = useTheme();
@@ -156,7 +156,7 @@ export function WaitingScreen() {
       </Text>
       <Text className="mt-2 font-sans text-body text-ink-2">
         {paid
-          ? "Your Pro plan is turning these into cards now."
+          ? `Past this month's saves on your plan, so they're not cards yet. They become cards ${readyWhen(me?.resets_on)}, starred ones first.`
           : `Past this month's free saves, so they're not cards yet. They become cards ${readyWhen(me?.resets_on)}, starred ones first.`}
       </Text>
       {me && saves.length > 0 ? (

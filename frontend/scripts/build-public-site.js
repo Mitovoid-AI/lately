@@ -299,7 +299,7 @@ ${ANALYTICS}<link rel="stylesheet" href="landing.css">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top wrap">
 <a class="logo" href="index.html">${icon}${app}</a>
-<nav aria-label="Sections"><a href="#how">How it works</a><a href="#search">Search</a><a href="#agents">Agents</a><a href="#download">Free &amp; Pro</a></nav>
+<nav aria-label="Sections"><a href="#how">How it works</a><a href="#search">Search</a><a href="#agents">Agents</a><a href="#download">Plans</a></nav>
 <div class="top-actions">
 <button class="theme-toggle" type="button" aria-label="Switch between light and dark mode" hidden>${THEME_ICONS}</button>
 <a class="btn btn-line" href="${dl.href}">Download</a>
@@ -436,10 +436,36 @@ ${phone("duo-stacks", "stacks-light", "Lately's Stacks screen: Food and coffee, 
 <h2 class="display"><span class="bold">Stop losing</span><span class="thin">good reels</span></h2>
 <a class="btn btn-accent btn-lg" href="${dl.href}">${ICON.download}Download for Android</a>
 <p class="meta">${dl.facts}</p>
-<dl class="plans">
-<div><dt>Free</dt><dd>20 saves a month. Cards, search, stacks and dark mode: all of it.</dd></div>
-<div><dt>${app} Pro</dt><dd>No monthly limit on saves, plus read-only keys so Claude and other agents can use your saves.</dd></div>
-</dl>
+<div class="plans">
+<div class="plan">
+<h3>Free</h3>
+<p class="price">$0</p>
+<ul>
+<li>20 saves a month</li>
+<li>Cards, search, stacks and dark mode: all of it</li>
+</ul>
+</div>
+<div class="plan plan-pro">
+<h3>${app} Pro</h3>
+<p class="price">$4.99<span> a month</span></p>
+<p class="price-alt">or $39.99 a year. In India: &#8377;149 a month or &#8377;999 a year.</p>
+<ul>
+<li>500 saves a month</li>
+<li>Read-only keys so Claude and other agents can use your saves</li>
+</ul>
+</div>
+<div class="plan">
+<h3>${app} Pro Max</h3>
+<p class="status">Coming with Ask ${app}</p>
+<p class="price">$9.99<span> a month</span></p>
+<p class="price-alt">or $79.99 a year. In India: &#8377;399 a month or &#8377;2,999 a year.</p>
+<ul>
+<li>2,000 saves a month</li>
+<li>Everything in Pro</li>
+<li>Ask ${app}: ask about your saves and get plans made from them</li>
+</ul>
+</div>
+</div>
 <p class="fine">Android only for now. This is the test build from GitHub; a Google Play listing is on the way. The first time, Android asks you to allow installs from your browser.</p>
 </div>
 </section>
@@ -928,14 +954,20 @@ section[id] { scroll-margin-top: 12px; }
 .c-ai ol { margin: 10px 0 0; padding-left: 1.25rem; display: grid; gap: 8px; }
 .c-ai strong { font-weight: 600; }
 
-/* Download, Free and Pro */
+/* Download and the plans: Free, Pro, Pro Max (#60) */
 .final { padding-top: 24px; padding-bottom: 24px; }
 .final-panel { padding: 64px 20px 44px; text-align: center; }
 .final h2 { font-size: clamp(2.4rem, 11vw, 6rem); margin-bottom: 36px; }
-.plans { display: grid; gap: 12px; max-width: 760px; margin: 40px auto 0; text-align: left; }
-.plans div { padding: 18px 20px; border-radius: 20px; background: var(--surface); }
-.plans dt { margin-bottom: 4px; font: 800 1.25rem/1.2 "Bricolage Grotesque", system-ui, sans-serif; }
-.plans dd { margin: 0; color: var(--ink-2); }
+.plans { display: grid; gap: 12px; max-width: 1000px; margin: 40px auto 0; text-align: left; }
+.plan { padding: 20px; border-radius: 20px; background: var(--surface); }
+.plan-pro { box-shadow: inset 0 0 0 2px var(--accent); }
+.plan h3 { margin: 0 0 8px; font: 800 1.25rem/1.2 "Bricolage Grotesque", system-ui, sans-serif; }
+.plan .status { margin: 0 0 10px; }
+.price { margin: 0; font: 800 1.75rem/1.1 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -0.02em; }
+.price span { font: 400 0.9375rem/1 Inter, system-ui, sans-serif; color: var(--ink-2); letter-spacing: 0; }
+.price-alt { margin: 6px 0 0; color: var(--ink-2); font-size: 0.875rem; }
+.plan ul { margin: 14px 0 0; padding-left: 1.1rem; display: grid; gap: 6px; color: var(--ink-2); }
+@media (min-width: 900px) { .plans { grid-template-columns: repeat(3, 1fr); } }
 .fine { max-width: 40rem; margin: 28px auto 0; color: var(--ink-2); font-size: 0.875rem; }
 
 .bottom {
@@ -948,7 +980,6 @@ section[id] { scroll-margin-top: 12px; }
 
 @media (min-width: 600px) {
   .wrap { padding-left: 24px; padding-right: 24px; }
-  .plans { grid-template-columns: 1fr 1fr; }
   .final-panel { padding: 96px 40px 64px; }
 }
 /* From tablet up the hero stage has room for the full layout: the reel on the left, the card on

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { PlanSync } from "../api/contract";
 import { useBilling } from "../billing/BillingProvider";
 import { openManageSubscription } from "../billing/manage";
-import { ctaLabel, disclosure, planName, PRO_CONFIRMING, priceLine, priceSummary, savingsPercent, trialLabel } from "../billing/plans";
+import { ctaLabel, disclosure, MONTHLY_SAVES, planName, PRO_CONFIRMING, priceLine, priceSummary, savingsPercent, trialLabel } from "../billing/plans";
 import { BillingError, ENTITLEMENT_PENDING, UNAVAILABLE_MESSAGE, type PlanId, type PlanOffer } from "../billing/types";
 import { Button } from "../components/Button";
 import { HEADER_HEIGHT } from "../components/Header";
@@ -17,6 +17,7 @@ import { PressableScale } from "../components/motion/PressableScale";
 import { PopIn, Reveal } from "../components/motion/Reveal";
 import { Skeleton, SkeletonGroup } from "../components/Skeleton";
 import { useMe } from "../hooks/useSaves";
+import { groupDigits } from "../lib/counts";
 import { haptic } from "../lib/haptics";
 import { goBack } from "../lib/navigation";
 import { useTheme } from "../theme/ThemeProvider";
@@ -125,14 +126,15 @@ function LegalLink({ label, onPress }: { label: string; onPress: () => void }) {
  * turning on instead, with a way to ask the server again.
  */
 function ProState({
-  lifetime,
+  plan,
   problem,
   confirming,
   onManage,
   onSave,
   onDone,
 }: {
-  lifetime: boolean;
+  /** "max" is a Pro Max grant (#60): not a store subscription, so nothing to manage. */
+  plan: "pro" | "max";
   /** Why Manage subscription didn't open, when it didn't. */
   problem: string | null;
   /** Set while the server hasn't caught up with the store. */
@@ -157,10 +159,11 @@ function ProState({
         </PopIn>
         <Reveal index={1}>
           <Text className="mt-6 text-center font-display-heavy text-ink" style={HERO}>
-            {confirming ? "Turning Pro on" : "You're on Pro"}
+            {confirming ? "Turning Pro on" : plan === "max" ? "You're on Pro Max" : "You're on Pro"}
           </Text>
-          <Text className="mt-2 text-center font-sans text-body text-ink-2">{confirming ? PRO_CONFIRMING : "Unlimited saves are on."}</Text>
-          {lifetime ? <Text className="mt-1 text-center font-sans text-meta text-ink-3">Lifetime plan</Text> : null}
+          <Text className="mt-2 text-center font-sans text-body text-ink-2">
+            {confirming ? PRO_CONFIRMING : `You can save ${groupDigits(MONTHLY_SAVES[plan])} reels a month.`}
+          </Text>
           {confirming?.notYet ? <Text className="mt-4 text-center font-sans text-meta text-ink-2">{NOT_YET_TEXT}</Text> : null}
           {problem ? (
             <Text accessibilityRole="alert" className="mt-4 text-center font-sans text-meta text-danger">
@@ -303,17 +306,17 @@ export function PaywallScreen() {
 
   // Pro is on, or turning on: no picker. (The store can report Pro a beat before a purchase
   // finishes; Manage subscription waits for it, so it doesn't flash up and vanish.)
-  const lifetime = me?.plan === "lifetime";
-  if (me?.plan === "pro" || lifetime || syncedPro) {
+  const max = me?.plan === "max";
+  if (me?.plan === "pro" || max || syncedPro) {
     // `from` keeps a shared reel's "back to the app it came from" once it is saved.
     const saveReel = reelText
       ? () => router.replace({ pathname: "/save-sheet", params: from ? { text: reelText, from } : { text: reelText } })
       : undefined;
     return (
       <ProState
-        lifetime={lifetime}
+        plan={max ? "max" : "pro"}
         problem={manageProblem}
-        onManage={justSubscribed || lifetime || busy ? undefined : manage}
+        onManage={justSubscribed || max || busy ? undefined : manage}
         onSave={saveReel}
         onDone={close}
       />
@@ -323,7 +326,7 @@ export function PaywallScreen() {
   if ((proActive || justSubscribed) && !busy && !meQuery.isPending) {
     return (
       <ProState
-        lifetime={false}
+        plan="pro"
         problem={null}
         confirming={{ checking: rechecking, notYet, onCheck: checkAgain }}
         onDone={close}
@@ -342,10 +345,10 @@ export function PaywallScreen() {
         <View className="w-full self-center px-4" style={{ maxWidth: MAX_WIDTH }}>
           <Reveal index={0}>
             <Text accessibilityRole="header" className="mt-2 font-display-heavy text-ink" style={HERO}>
-              Save without limits
+              {`Save ${groupDigits(MONTHLY_SAVES.pro)} reels a month`}
             </Text>
             {/* The one benefit, said once. Cancelling is in the disclosure under the plans. */}
-            <Text className="mt-2 font-sans text-body text-ink-2">{`Free covers ${limit} saves a month. Pro removes the cap.`}</Text>
+            <Text className="mt-2 font-sans text-body text-ink-2">{`Free covers ${limit} saves a month. Pro gives you ${groupDigits(MONTHLY_SAVES.pro)}.`}</Text>
           </Reveal>
 
           <Reveal index={1}>

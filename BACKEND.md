@@ -164,7 +164,7 @@ Current state (migration 0002): RLS closed to public roles, everything through
 -- 1. Link profiles to auth users
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
-  plan text not null default 'free' check (plan in ('free','pro','lifetime')),
+  plan text not null default 'free' check (plan in ('free','pro','max')),  -- 0023: no lifetime; limits in monthly_save_limit()
   -- saves this month are counted from save_events, not stored (0017 dropped the old columns)
   saves_free_limit int not null default 20
 );

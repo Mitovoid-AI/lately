@@ -151,7 +151,7 @@ function toCurated(raw: Raw): CuratedFeed {
 
 /** POST /billing/sync answers {plan, plan_expires_at}; anything unexpected reads as the free plan. */
 function toPlanSync(raw: Raw | undefined): PlanSync {
-  const plan = raw?.plan === "pro" || raw?.plan === "lifetime" ? (raw.plan as Me["plan"]) : "free";
+  const plan = raw?.plan === "pro" || raw?.plan === "max" ? (raw.plan as Me["plan"]) : "free";
   return { plan, plan_expires_at: raw ? strOf(raw, "plan_expires_at") : null };
 }
 

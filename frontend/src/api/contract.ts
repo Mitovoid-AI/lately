@@ -4,7 +4,7 @@
 
 /**
  * waiting: past the free plan's monthly limit; the link (and caption, from Instagram DMs) is kept
- * but no card is made until the month's free saves allow it, starred first, or now with Pro.
+ * but no card is made until the month's saves allow it, starred first (or now with Pro, from free).
  */
 export type ReelStatus = "pending" | "enriched" | "partial" | "waiting";
 
@@ -119,13 +119,15 @@ export interface Me {
   name: string;
   handle: string;
   avatar_url: string | null;
-  plan: "free" | "pro" | "lifetime";
+  /** "max" is Lately Pro Max (#60): granted by hand until it is sold with Ask Lately (#59). */
+  plan: "free" | "pro" | "max";
   /** When a paid plan lapses unless it renews; null = no expiry. Absent from older servers. */
   plan_expires_at?: string | null;
   saves_this_month: number;
+  /** This month's limit on the person's plan: 20 free, 500 Pro, 2,000 Pro Max (#60). */
   saves_limit: number;
   resets_on: string;
-  /** Saves kept past the free monthly limit, not cards yet; absent from older servers. */
+  /** Saves kept past the plan's monthly limit, not cards yet; absent from older servers. */
   waiting_count?: number;
   /** How many saves may wait (past it a save is refused with QUOTA_EXCEEDED). */
   waiting_limit?: number;

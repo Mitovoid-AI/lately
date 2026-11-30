@@ -49,9 +49,9 @@ async def test_sync_reports_the_effective_plan(client, make_user, jwt_for, set_p
     assert (await client.post("/billing/sync", headers=h)).json() == {
         "plan": "pro", "plan_expires_at": None}
 
-    await set_plan(uid, "lifetime", days(-90))
+    await set_plan(uid, "max", None)
     assert (await client.post("/billing/sync", headers=h)).json() == {
-        "plan": "lifetime", "plan_expires_at": None}
+        "plan": "max", "plan_expires_at": None}
 
 
 async def test_sync_never_calls_revenuecat_without_the_key(client, make_user, jwt_for):
@@ -109,12 +109,12 @@ async def test_sync_with_the_key_downgrades_when_revenuecat_has_nothing(
     assert (await profile(uid))["plan"] == "free"
 
 
-async def test_sync_with_the_key_never_changes_a_lifetime_plan(
+async def test_sync_with_the_key_never_changes_a_pro_max_grant(
         client, rc, make_user, jwt_for, set_plan):
     uid = await make_user()
-    await set_plan(uid, "lifetime")
+    await set_plan(uid, "max")
     r = await client.post("/billing/sync", headers=auth(jwt_for(uid)))
-    assert r.json() == {"plan": "lifetime", "plan_expires_at": None}
+    assert r.json() == {"plan": "max", "plan_expires_at": None}
 
 
 async def test_sync_with_the_key_lifts_the_save_cap(

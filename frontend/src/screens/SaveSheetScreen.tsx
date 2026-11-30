@@ -649,42 +649,58 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
       </Message>
     );
   } else if (outcome.kind === "waiting") {
-    // Past this month's free saves: the reel is kept (no card yet) and becomes one on the 1st.
+    // Past this month's saves: the reel is kept (no card yet) and becomes one on the 1st. Pro is
+    // offered from the free plan only: every paid plan has its own limit (#60).
     const limit = me.data?.saves_limit ?? 20;
+    const paid = !!me.data && me.data.plan !== "free";
     content = (
       <Message
         icon={<StatusIcon name="lock-outline" color={colors.ink2} bg={colors.raised} />}
         title="Kept for later"
-        body={waitingBody(limit, me.data?.resets_on)}
+        body={waitingBody(limit, me.data?.resets_on, paid)}
       >
         <LinkChip link={link} />
         {/* Replaces this sheet, like the monthly-limit upsell; Pro makes every waiting reel a card. */}
-        <Button
-          title="Make it a card now with Pro"
-          onPress={() => router.replace({ pathname: "/pro", params: fromShare ? { text: savedText, from } : { text: savedText } })}
-          className="mt-5"
-        />
-        <Button title="Done" variant="ghost" onPress={close} className="mt-1" />
+        {paid ? (
+          <Button title="Done" onPress={close} className="mt-5" />
+        ) : (
+          <>
+            <Button
+              title="Make it a card now with Pro"
+              onPress={() => router.replace({ pathname: "/pro", params: fromShare ? { text: savedText, from } : { text: savedText } })}
+              className="mt-5"
+            />
+            <Button title="Done" variant="ghost" onPress={close} className="mt-1" />
+          </>
+        )}
       </Message>
     );
   } else if (outcome.kind === "quota") {
     // Past the monthly limit with the waiting list full (100): this one was not kept.
     const waitingLimit = me.data?.waiting_limit ?? 100;
+    const paid = !!me.data && me.data.plan !== "free";
     content = (
       <Message icon={<StatusIcon name="lock-outline" color={colors.ink2} bg={colors.raised} />} title="Your waiting list is full">
         <Text className="mt-2 font-sans text-body text-ink-2">
-          {`You've used this month's free saves and ${waitingLimit} reels are already waiting${
+          {`You've used this month's ${paid ? "saves on your plan" : "free saves"} and ${waitingLimit} reels are already waiting${
             me.data ? ` for ${shortDate(me.data.resets_on)}` : ""
-          }, so this one wasn't kept. Delete some waiting reels, or get Pro to make them all cards now.`}
+          }, so this one wasn't kept. ${paid ? "Delete some waiting reels to make room." : "Delete some waiting reels, or get Pro to make them all cards now."}`}
         </Text>
         {/* Replaces this sheet: closing the paywall goes back to where the save started. The reel
             goes along, so the paywall can save it once Pro is on. */}
+        {paid ? null : (
+          <Button
+            title="Upgrade to Pro"
+            onPress={() => router.replace({ pathname: "/pro", params: fromShare ? { text: savedText, from } : { text: savedText } })}
+            className="mt-5"
+          />
+        )}
         <Button
-          title="Upgrade to Pro"
-          onPress={() => router.replace({ pathname: "/pro", params: fromShare ? { text: savedText, from } : { text: savedText } })}
-          className="mt-5"
+          title="See waiting reels"
+          variant="secondary"
+          onPress={() => leave(() => router.replace("/waiting"))}
+          className={paid ? "mt-5" : "mt-2"}
         />
-        <Button title="See waiting reels" variant="secondary" onPress={() => leave(() => router.replace("/waiting"))} className="mt-2" />
         <Button title="Not now" variant="ghost" onPress={close} className="mt-1" />
       </Message>
     );

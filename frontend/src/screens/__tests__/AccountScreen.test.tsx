@@ -346,15 +346,15 @@ describe("the plan block", () => {
     expect(titles).toEqual(["Free plan", "Reading and appearance", "Sign-in and data"]);
   });
 
-  test("pro: unlimited saves, with rows to manage the subscription and to restore purchases", async () => {
+  test("pro: 500 saves a month, with rows to manage the subscription and to restore purchases", async () => {
     const openUrl = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     const api = demoApi();
     api.setPlan("pro", "2027-01-01T00:00:00.000Z");
     await renderWithProviders(<AccountScreen />, { api, billing: createDemoBilling(api, { delayMs: 0 }) });
     expect(await screen.findByText("Lately Pro")).toBeTruthy();
-    expect(screen.getByText("Unlimited saves")).toBeTruthy();
+    expect(screen.getByText(/ of 500 saves this month$/)).toBeTruthy();
     expect(screen.queryByText("Upgrade to Pro")).toBeNull();
-    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.getByRole("progressbar")).toBeTruthy(); // every plan has a monthly limit (#60)
     await fireEvent.press(screen.getByText("Manage subscription"));
     await waitFor(() => expect(openUrl).toHaveBeenCalledWith(PLAY_SUBSCRIPTIONS_URL));
     openUrl.mockRestore();
@@ -423,12 +423,12 @@ describe("the plan block", () => {
     expect(await screen.findByText("Couldn't restore purchases. Try again.")).toBeTruthy();
   });
 
-  test("lifetime: unlimited saves and nothing to manage", async () => {
+  test("Pro Max: 2,000 saves a month and nothing to manage", async () => {
     const api = demoApi();
-    api.setPlan("lifetime");
+    api.setPlan("max");
     await renderWithProviders(<AccountScreen />, { api });
-    expect(await screen.findByText("Lifetime")).toBeTruthy();
-    expect(screen.getByText("Unlimited saves")).toBeTruthy();
+    expect(await screen.findByText("Lately Pro Max")).toBeTruthy();
+    expect(screen.getByText(/ of 2,000 saves this month$/)).toBeTruthy();
     expect(screen.queryByText("Manage subscription")).toBeNull();
     expect(screen.queryByText("Restore purchases")).toBeNull();
     expect(screen.queryByText("Upgrade to Pro")).toBeNull();
@@ -471,11 +471,11 @@ describe("deleting an account that has a subscription", () => {
     expect(screen.getByText(new RegExp(IF_NOTE))).toBeTruthy();
   });
 
-  test("no note where nothing can have been bought: lifetime, or a build with no store", async () => {
-    const lifetime = demoApi();
-    lifetime.setPlan("lifetime");
-    const first = await renderWithProviders(<AccountScreen />, { api: lifetime, billing: fakeBilling().client });
-    await screen.findByText("Lifetime");
+  test("no note where nothing can have been bought: a Pro Max grant, or a build with no store", async () => {
+    const max = demoApi();
+    max.setPlan("max");
+    const first = await renderWithProviders(<AccountScreen />, { api: max, billing: fakeBilling().client });
+    await screen.findByText("Lately Pro Max");
     await fireEvent.press(screen.getByText("Delete account"));
     expect(screen.queryByText(/Google Play/)).toBeNull();
     await first.unmount();
@@ -486,12 +486,12 @@ describe("deleting an account that has a subscription", () => {
     expect(screen.queryByText(/Google Play/)).toBeNull();
   });
 
-  test("a free or lifetime account sees no such note", async () => {
-    for (const plan of ["free", "lifetime"] as const) {
+  test("a free or Pro Max account sees no such note", async () => {
+    for (const plan of ["free", "max"] as const) {
       const api = demoApi();
       api.setPlan(plan);
       const view = await renderWithProviders(<AccountScreen />, { api });
-      await screen.findByText(plan === "free" ? "Free plan" : "Lifetime");
+      await screen.findByText(plan === "free" ? "Free plan" : "Lately Pro Max");
       await fireEvent.press(screen.getByText("Delete account"));
       expect(screen.getByText("Delete your account?")).toBeTruthy();
       expect(screen.queryByText(/Google Play subscription/)).toBeNull();

@@ -5,7 +5,7 @@ import { readInstagramLink } from "./instagram";
 export type SaveOutcome =
   | { kind: "saved"; reelId: string }
   | { kind: "deduped"; reelId: string }
-  /** Past this month's free saves: kept, and made into a card on the 1st (or now with Pro). */
+  /** Past this month's saves: kept, and made into a card on the 1st (or now with Pro, from free). */
   | { kind: "waiting"; reelId: string }
   /** No link Lately saves; `notReel` when there is an Instagram link, but to a profile, story or the like. */
   | { kind: "bad_url"; notReel?: boolean }

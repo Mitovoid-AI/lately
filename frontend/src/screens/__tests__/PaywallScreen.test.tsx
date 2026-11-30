@@ -25,8 +25,8 @@ let mockParams: Record<string, string> = {};
 jest.mock("expo-router", () => ({ useRouter: () => mockRouter, useLocalSearchParams: () => mockParams }));
 
 const YEARLY_DISCLOSURE =
-  "Free for 7 days, then $29.99 a year. Renews automatically until you cancel. Cancel anytime in Google Play > Subscriptions.";
-const MONTHLY_DISCLOSURE = "$3.99 a month. Renews automatically until you cancel. Cancel anytime in Google Play > Subscriptions.";
+  "Free for 7 days, then $39.99 a year. Renews automatically until you cancel. Cancel anytime in Google Play > Subscriptions.";
+const MONTHLY_DISCLOSURE = "$4.99 a month. Renews automatically until you cancel. Cancel anytime in Google Play > Subscriptions.";
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -66,8 +66,8 @@ function storeThatTurnsProOn(api: DemoApi, overrides: Parameters<typeof fakeBill
 describe("the picker", () => {
   test("shows the pitch and both plans, yearly first and preselected", async () => {
     await openDemo();
-    expect(screen.getByText("Save without limits")).toBeTruthy();
-    expect(screen.getByText("Free covers 20 saves a month. Pro removes the cap.")).toBeTruthy();
+    expect(screen.getByText("Save 500 reels a month")).toBeTruthy();
+    expect(screen.getByText("Free covers 20 saves a month. Pro gives you 500.")).toBeTruthy();
     // One pitch line; the filler benefit rows are gone (cancelling is in the disclosure under the plans).
     expect(screen.queryByText("Unlimited saves, every month")).toBeNull();
     expect(screen.queryByText("Cancel anytime in Google Play")).toBeNull();
@@ -76,12 +76,12 @@ describe("the picker", () => {
     expect(radios).toHaveLength(2);
     expect(screen.getByRole("radio", { name: /Yearly/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: /Monthly/ })).not.toBeChecked();
-    expect(screen.getByText("$29.99/year · $2.50/month")).toBeTruthy();
+    expect(screen.getByText("$39.99/year · $3.33/month")).toBeTruthy();
     expect(screen.getByText("7 days free")).toBeTruthy();
-    expect(screen.getByText("Save 37%")).toBeTruthy();
-    expect(screen.getByText("$3.99/month")).toBeTruthy();
+    expect(screen.getByText("Save 33%")).toBeTruthy();
+    expect(screen.getByText("$4.99/month")).toBeTruthy();
     // The one line above the button; the full disclosure is in the scroll under the plans.
-    expect(screen.getByText("7 days free, then $29.99 a year")).toBeTruthy();
+    expect(screen.getByText("7 days free, then $39.99 a year")).toBeTruthy();
     expect(screen.getByText(YEARLY_DISCLOSURE)).toBeTruthy();
   });
 
@@ -89,40 +89,40 @@ describe("the picker", () => {
     const api = demoApi();
     jest.spyOn(api, "getMe").mockResolvedValue({ ...(await api.getMe()), saves_limit: 25 });
     await renderWithProviders(<PaywallScreen />, { api, billing: createDemoBilling(api, { delayMs: 0 }) });
-    expect(await screen.findByText("Free covers 25 saves a month. Pro removes the cap.")).toBeTruthy();
+    expect(await screen.findByText("Free covers 25 saves a month. Pro gives you 500.")).toBeTruthy();
   });
 
   test("the button and the disclosure follow the selected plan", async () => {
     await openDemo();
     expect(screen.getByRole("button", { name: "Try 7 days free" })).toBeTruthy();
     expect(screen.getByText(YEARLY_DISCLOSURE)).toBeTruthy();
-    expect(screen.getByText("7 days free, then $29.99 a year")).toBeTruthy();
+    expect(screen.getByText("7 days free, then $39.99 a year")).toBeTruthy();
 
     await fireEvent.press(screen.getByRole("radio", { name: /Monthly/ }));
     expect(screen.getByRole("radio", { name: /Monthly/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: /Yearly/ })).not.toBeChecked();
-    expect(screen.getByRole("button", { name: "Subscribe for $3.99/month" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Subscribe for $4.99/month" })).toBeTruthy();
     expect(screen.getByText(MONTHLY_DISCLOSURE)).toBeTruthy();
-    expect(screen.getByText("Billed $3.99 a month")).toBeTruthy();
+    expect(screen.getByText("Billed $4.99 a month")).toBeTruthy();
     expect(screen.queryByText(YEARLY_DISCLOSURE)).toBeNull();
-    expect(screen.queryByText("7 days free, then $29.99 a year")).toBeNull();
+    expect(screen.queryByText("7 days free, then $39.99 a year")).toBeNull();
 
     await fireEvent.press(screen.getByRole("radio", { name: /Yearly/ }));
     expect(screen.getByRole("button", { name: "Try 7 days free" })).toBeTruthy();
     expect(screen.getByText(YEARLY_DISCLOSURE)).toBeTruthy();
-    expect(screen.getByText("7 days free, then $29.99 a year")).toBeTruthy();
+    expect(screen.getByText("7 days free, then $39.99 a year")).toBeTruthy();
   });
 
   test("a yearly plan without a trial (not eligible) reads as a plain subscription", async () => {
     const plans: PlanOffer[] = [{ ...FALLBACK_PLANS[0], trialDays: null }, FALLBACK_PLANS[1]];
     await openWith(fakeBilling({ getPlans: jest.fn(async () => plans) }));
     await screen.findByRole("radio", { name: /Yearly/ });
-    expect(screen.getByRole("button", { name: "Subscribe for $29.99/year" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Subscribe for $39.99/year" })).toBeTruthy();
     expect(screen.queryByText("7 days free")).toBeNull();
     expect(
-      screen.getByText("$29.99 a year. Renews automatically until you cancel. Cancel anytime in Google Play > Subscriptions."),
+      screen.getByText("$39.99 a year. Renews automatically until you cancel. Cancel anytime in Google Play > Subscriptions."),
     ).toBeTruthy();
-    expect(screen.getByText("Billed $29.99 a year")).toBeTruthy();
+    expect(screen.getByText("Billed $39.99 a year")).toBeTruthy();
   });
 
   test("no savings pill when the two prices are in different currencies", async () => {
@@ -136,13 +136,13 @@ describe("the picker", () => {
     const fake = fakeBilling({ getPlans: jest.fn(async () => [FALLBACK_PLANS[1]]) });
     await openWith(fake);
     expect(await screen.findByRole("radio", { name: /Monthly/ })).toBeChecked();
-    await fireEvent.press(screen.getByRole("button", { name: "Subscribe for $3.99/month" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Subscribe for $4.99/month" }));
     await waitFor(() => expect(fake.client.purchase).toHaveBeenCalledWith("monthly"));
   });
 
   test("while the plans load there are placeholders and a disabled button, not a spinner wall", async () => {
     await openWith(fakeBilling({ getPlans: jest.fn(() => new Promise<PlanOffer[]>(() => {})) }));
-    expect(screen.getByText("Save without limits")).toBeTruthy();
+    expect(screen.getByText("Save 500 reels a month")).toBeTruthy();
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   });
@@ -183,7 +183,7 @@ describe("buying", () => {
     const syncPlan = jest.spyOn(api, "syncPlan");
     await fireEvent.press(screen.getByRole("button", { name: "Try 7 days free" }));
     expect(await screen.findByText("You're on Pro")).toBeTruthy();
-    expect(screen.getByText("Unlimited saves are on.")).toBeTruthy();
+    expect(screen.getByText("You can save 500 reels a month.")).toBeTruthy();
     expect(syncPlan).toHaveBeenCalledTimes(1);
     expect((await api.getMe()).plan).toBe("pro");
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
@@ -195,7 +195,7 @@ describe("buying", () => {
     const fake = fakeBilling();
     await openWith(fake);
     await fireEvent.press(await screen.findByRole("radio", { name: /Monthly/ }));
-    await fireEvent.press(screen.getByRole("button", { name: "Subscribe for $3.99/month" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Subscribe for $4.99/month" }));
     await waitFor(() => expect(fake.client.purchase).toHaveBeenCalledWith("monthly"));
   });
 
@@ -290,7 +290,7 @@ describe("buying", () => {
     expect(await screen.findByText("Turning Pro on")).toBeTruthy();
     expect(screen.getByText(PRO_CONFIRMING)).toBeTruthy();
     expect(screen.queryByText("You're on Pro")).toBeNull();
-    expect(screen.queryByText("Unlimited saves are on.")).toBeNull();
+    expect(screen.queryByText("You can save 500 reels a month.")).toBeNull();
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
 
     // Still free on the server: say so, stay put.
@@ -302,7 +302,7 @@ describe("buying", () => {
     api.setPlan("pro");
     await fireEvent.press(screen.getByRole("button", { name: "Check again" }));
     expect(await screen.findByText("You're on Pro")).toBeTruthy();
-    expect(screen.getByText("Unlimited saves are on.")).toBeTruthy();
+    expect(screen.getByText("You can save 500 reels a month.")).toBeTruthy();
     expect(screen.queryByText("Not on yet. Try again in a minute.")).toBeNull();
   });
 
@@ -477,11 +477,11 @@ describe("a build without a store", () => {
     const purchase = jest.spyOn(billing, "purchase");
     await renderWithProviders(<PaywallScreen />, { billing });
     expect(await screen.findByRole("radio", { name: /Yearly/ })).toBeChecked();
-    expect(screen.getByText("$29.99/year · $2.50/month")).toBeTruthy();
+    expect(screen.getByText("$39.99/year · $3.33/month")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try 7 days free" })).toBeDisabled();
     expect(screen.getByText("Purchases aren't available in this build.")).toBeTruthy();
     // Nothing to charge for, so no summary line and no renewal terms.
-    expect(screen.queryByText("7 days free, then $29.99 a year")).toBeNull();
+    expect(screen.queryByText("7 days free, then $39.99 a year")).toBeNull();
     expect(screen.queryByText(YEARLY_DISCLOSURE)).toBeNull();
     expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Try 7 days free" }));
@@ -497,7 +497,7 @@ describe("already on Pro", () => {
     api.setPlan("pro", "2027-01-01T00:00:00.000Z");
     await renderWithProviders(<PaywallScreen />, { api, billing: createDemoBilling(api, { delayMs: 0 }) });
     expect(await screen.findByText("You're on Pro")).toBeTruthy();
-    expect(screen.getByText("Unlimited saves are on.")).toBeTruthy();
+    expect(screen.getByText("You can save 500 reels a month.")).toBeTruthy();
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
     await fireEvent.press(screen.getByRole("button", { name: "Manage subscription" }));
     await waitFor(() => expect(open).toHaveBeenCalledWith(PLAY_SUBSCRIPTIONS_URL));
@@ -528,12 +528,12 @@ describe("already on Pro", () => {
     open.mockRestore();
   });
 
-  test("a lifetime member has nothing to manage", async () => {
+  test("a Pro Max member has nothing to manage", async () => {
     const api = demoApi();
-    api.setPlan("lifetime");
+    api.setPlan("max");
     await renderWithProviders(<PaywallScreen />, { api, billing: createDemoBilling(api, { delayMs: 0 }) });
-    expect(await screen.findByText("You're on Pro")).toBeTruthy();
-    expect(screen.getByText("Lifetime plan")).toBeTruthy();
+    expect(await screen.findByText("You're on Pro Max")).toBeTruthy();
+    expect(screen.getByText("You can save 2,000 reels a month.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Manage subscription" })).toBeNull();
   });
 

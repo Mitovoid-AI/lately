@@ -9,14 +9,14 @@ export type PlanId = "monthly" | "yearly";
 
 export interface PlanOffer {
   id: PlanId;
-  /** Localized, as the store shows it: "$29.99". */
+  /** Localized, as the store shows it: "$39.99". */
   price: string;
   /** The same price as a number, for arithmetic only. */
   amount: number;
   /** ISO 4217 code: "USD". */
   currency: string;
   period: "month" | "year";
-  /** The yearly price per month in the store's format ("$2.50"); null for the monthly plan. */
+  /** The yearly price per month in the store's format ("$3.33"); null for the monthly plan. */
   perMonth: string | null;
   /** Free-trial length when this person gets one (new subscribers on yearly), else null. */
   trialDays: number | null;

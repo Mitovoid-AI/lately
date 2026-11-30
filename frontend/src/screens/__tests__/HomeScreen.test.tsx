@@ -360,8 +360,8 @@ describe("the free-saves banner", () => {
     expect(await screen.findByText("You've used this month's free saves")).toBeTruthy();
   });
 
-  test("never for Pro or Lifetime, however many saves were made", async () => {
-    for (const plan of ["pro", "lifetime"] as const) {
+  test("never on a paid plan, however many saves were made", async () => {
+    for (const plan of ["pro", "max"] as const) {
       const view = await renderWithProviders(<HomeScreen />, { api: withUsage({ plan, saves_this_month: 50 }) });
       await screen.findByText(TOTAL);
       expect(screen.queryByText("Upgrade to Pro")).toBeNull();

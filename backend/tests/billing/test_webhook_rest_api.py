@@ -94,12 +94,12 @@ async def test_the_billing_grace_period_keeps_pro_on(send, rc, make_event, make_
     assert p["plan"] == "pro" and p["plan_expires_at"] == grace
 
 
-async def test_a_lifetime_plan_is_never_changed_by_revenuecat(
+async def test_a_pro_max_grant_is_never_changed_by_revenuecat(
         send, rc, make_event, make_user, profile, set_plan):
     uid = await make_user()
-    await set_plan(uid, "lifetime")
+    await set_plan(uid, "max")
     await send(make_event("EXPIRATION", uid))  # RevenueCat has nothing for this user
-    assert (await profile(uid))["plan"] == "lifetime"
+    assert (await profile(uid))["plan"] == "max"
 
 
 async def test_transfer_decides_both_users_from_revenuecat(

@@ -109,6 +109,7 @@ async def test_unknown_stage_requeues_without_burning_attempt(db, make_user):
     "public.save_reel(uuid, text, text, text, integer, text)", "public.claim_job(text)",
     "public.release_job(uuid, text, text)", "public.sweep_stuck_jobs(interval)",
     "public.promote_waiting_saves(uuid)", "public.promote_all_waiting()",
+    "public.monthly_save_limit(text, timestamp with time zone, integer)",
 ])
 async def test_client_roles_cannot_execute_server_functions(db, fn):
     for role in ("anon", "authenticated"):

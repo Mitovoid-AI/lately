@@ -26,7 +26,8 @@ router = APIRouter(prefix="/me", tags=["me"])
 _ME_SQL = f"""
 select p.id, p.email, p.full_name, p.handle, p.avatar_url,
        {EFFECTIVE_PLAN_SQL} as plan, {EFFECTIVE_EXPIRY_SQL} as plan_expires_at,
-       p.saves_free_limit, p.created_at::date as member_since,
+       public.monthly_save_limit(p.plan, p.plan_expires_at, p.saves_free_limit) as saves_limit,
+       p.created_at::date as member_since,
        (select count(*) from public.reels r where r.auth_user_id = p.id) as total_saves,
        (select count(*) from public.stacks s where s.auth_user_id = p.id) as stacks_count,
        (select count(*) from public.save_events e
@@ -78,7 +79,7 @@ async def get_me(user: CurrentUser) -> MeOut:
         plan=row["plan"],
         plan_expires_at=row["plan_expires_at"],
         saves_this_month=row["saves_this_month"],
-        saves_limit=row["saves_free_limit"],
+        saves_limit=row["saves_limit"],
         resets_on=row["resets_on"],
         waiting_count=row["waiting_count"],
         total_saves=row["total_saves"],

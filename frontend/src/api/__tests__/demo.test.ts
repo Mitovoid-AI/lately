@@ -327,10 +327,10 @@ describe("plan", () => {
     const { api } = setup();
     api.setPlan("pro", "2027-01-01T00:00:00.000Z");
     expect(api.currentPlan()).toBe("pro");
-    expect(await api.getMe()).toMatchObject({ plan: "pro", plan_expires_at: "2027-01-01T00:00:00.000Z" });
+    expect(await api.getMe()).toMatchObject({ plan: "pro", plan_expires_at: "2027-01-01T00:00:00.000Z", saves_limit: 500 });
     expect(await api.syncPlan()).toEqual({ plan: "pro", plan_expires_at: "2027-01-01T00:00:00.000Z" });
-    api.setPlan("lifetime", "2027-01-01T00:00:00.000Z");
-    expect(await api.getMe()).toMatchObject({ plan: "lifetime", plan_expires_at: null });
+    api.setPlan("max", "2027-01-01T00:00:00.000Z");
+    expect(await api.getMe()).toMatchObject({ plan: "max", plan_expires_at: null, saves_limit: 2000 });
     api.setPlan("free");
     expect(await api.syncPlan()).toEqual({ plan: "free", plan_expires_at: null });
   });

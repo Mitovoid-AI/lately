@@ -38,15 +38,16 @@ async def test_me_keeps_pro_during_the_one_day_slack(client, make_user, jwt_for,
     assert (await client.get("/me", headers=auth(jwt_for(uid)))).json()["plan"] == "pro"
 
 
-async def test_me_for_pro_without_expiry_and_for_lifetime(client, make_user, jwt_for, set_plan):
+async def test_me_for_pro_and_pro_max_without_expiry(client, make_user, jwt_for, set_plan):
     uid = await make_user()
     h = auth(jwt_for(uid))
-    await set_plan(uid, "pro", None)
+    await set_plan(uid, "pro", None, limit=1)
     me = (await client.get("/me", headers=h)).json()
     assert me["plan"] == "pro" and me["plan_expires_at"] is None
-    await set_plan(uid, "lifetime", days(-5))
+    assert me["saves_limit"] == 500  # the plan's limit, not the free one (#60)
+    await set_plan(uid, "max", None)
     me = (await client.get("/me", headers=h)).json()
-    assert me["plan"] == "lifetime" and me["plan_expires_at"] is None
+    assert me["plan"] == "max" and me["plan_expires_at"] is None and me["saves_limit"] == 2000
 
 
 async def test_me_agrees_with_the_save_cap(client, make_user, jwt_for, set_plan):

@@ -119,7 +119,7 @@ class MeOut(BaseModel):
     plan: str  # effective: an expired pro reads as "free"
     plan_expires_at: datetime | None = None  # end of the paid period; pro plans only
     saves_this_month: int
-    saves_limit: int
+    saves_limit: int  # this month's limit on the effective plan (#60): 20 / 500 / 2,000
     resets_on: date
     # Saves kept past the free monthly limit, not cards yet (#56), and how many may wait.
     waiting_count: int = 0
@@ -133,7 +133,7 @@ class MeOut(BaseModel):
 class PlanOut(BaseModel):
     """POST /billing/sync — the plan after syncing with RevenueCat (effective, like /me)."""
 
-    plan: Literal["free", "pro", "lifetime"]
+    plan: Literal["free", "pro", "max"]
     plan_expires_at: datetime | None = None
 
 

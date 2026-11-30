@@ -11,9 +11,9 @@ points a reviewer looks at.
 |---|---|
 | Subscription product ID | `lately_pro` (can never be changed or reused) |
 | Name | `Lately Pro` |
-| Base plans | `monthly`: auto-renewing, 1 month, $3.99 · `yearly`: auto-renewing, 1 year, $29.99 |
+| Base plans | `monthly`: auto-renewing, 1 month, $4.99 (India ₹149, set by hand) · `yearly`: auto-renewing, 1 year, $39.99 (India ₹999, set by hand) |
 | Offer | `trial-7d` on `yearly`: 7-day free trial, new customers who never had this subscription |
-| Benefit text (optional) | `Unlimited saves every month` |
+| Benefit text (optional) | `500 saves a month` · `API keys for agents` |
 | RevenueCat entitlement / offering | `pro` / `default` with `$rc_monthly` and `$rc_annual` |
 
 If any of these change, change `docs/billing-setup.md`, the full description in `listing.md`

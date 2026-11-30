@@ -92,8 +92,8 @@ async def test_save_reel_past_the_quota_keeps_a_waiting_save(db, make_user):
         "select count(*) from public.save_events where auth_user_id = $1", uid) == 2
 
 
-@pytest.mark.parametrize("plan", ["pro", "lifetime"])
-async def test_paid_plans_have_no_monthly_cap(db, make_user, plan):
+@pytest.mark.parametrize("plan", ["pro", "max"])
+async def test_paid_plans_are_not_held_to_the_free_limit(db, make_user, plan):
     uid = await make_user()
     await db.execute("insert into public.profiles (id, plan, saves_free_limit) values ($1, $2, 1) "
                      "on conflict (id) do update set plan = excluded.plan, "

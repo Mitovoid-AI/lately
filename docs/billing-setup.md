@@ -1,8 +1,11 @@
 # Lately Pro billing setup (Google Play + RevenueCat)
 
-Lately Pro is a Google Play subscription: **$3.99 a month** or **$29.99 a year**, with a
-**7-day free trial on the yearly plan**. Pro removes the free plan's monthly save cap
-(`profiles.saves_free_limit`, 20 by default). Nothing else is gated.
+Lately Pro is a Google Play subscription: **$4.99 a month** or **$39.99 a year** (in India
+**₹149 a month** or **₹999 a year**), with a **7-day free trial on the yearly plan**. Pro raises
+the monthly save limit from 20 (`profiles.saves_free_limit`) to 500 and turns on read-only API
+keys for agents (#54). Every plan has a limit (#60, migration 0023, `public.monthly_save_limit()`):
+20 free, 500 Pro, 2,000 Pro Max. A save past the limit waits for the next month (#56). Pro Max
+(`plan = 'max'`, $9.99 / $79.99, ₹399 / ₹2,999) isn't sold yet: it comes with Ask Lately (#59).
 
 How the pieces fit:
 
@@ -29,7 +32,7 @@ answers the webhook with 404.
 |---|---|---|
 | Android package name | `app.lately.android` | Play Console, RevenueCat |
 | Subscription (product ID) | `lately_pro` | Play Console |
-| Base plans | `monthly` (1 month, $3.99) and `yearly` (1 year, $29.99) | Play Console |
+| Base plans | `monthly` (1 month, $4.99; India ₹149) and `yearly` (1 year, $39.99; India ₹999) | Play Console |
 | Free-trial offer | `trial-7d` on `yearly`: 7 days, new customers only | Play Console |
 | RevenueCat products | `lately_pro:monthly`, `lately_pro:yearly` | RevenueCat (imported) |
 | Entitlement | `pro` | RevenueCat |
@@ -154,8 +157,8 @@ All of this is under **Monetize with Play** → **Products** → **Subscriptions
    - Name: `Lately Pro`
 
    **Create**. The product ID can never be changed or reused. Optionally, **Edit
-   subscription details** → add the benefit `Unlimited saves every month` (don't list
-   anything Pro doesn't do) → **Save changes**.
+   subscription details** → add the benefits `500 saves a month` and `API keys for agents`
+   (don't list anything Pro doesn't do) → **Save changes**.
 
 2. **Add the monthly base plan.** **Add base plan**:
    - Base plan ID: `monthly`
@@ -165,15 +168,16 @@ All of this is under **Monetize with Play** → **Products** → **Subscriptions
 
    Prices: under **Price and availability**, **Manage country/region availability** → pick
    the countries where Lately is listed (at least United States) → **Apply**. Then
-   **Update prices** → select all → **Set price** → `3.99` USD. Play asks for the price
-   without tax: US buyers see $3.99 plus any sales tax. Play converts the price into every
+   **Update prices** → select all → **Set price** → `4.99` USD. Play asks for the price
+   without tax: US buyers see $4.99 plus any sales tax. Play converts the price into every
    other country's currency and rounds it to local norms; you can change single countries
-   with the pencil icon in the Price column.
+   with the pencil icon in the Price column. **Set India by hand:** pencil icon on India →
+   `149` INR (Play's conversion of $4.99 is far above the Indian price we chose, #60).
 
    **Save**, then **Activate**.
 
 3. **Add the yearly base plan.** Same as step 2 with Base plan ID `yearly`, Billing period
-   **Yearly**, price `29.99` USD. **Save**, then **Activate**.
+   **Yearly**, price `39.99` USD, and India by hand: `999` INR. **Save**, then **Activate**.
 
 4. **Add the free trial.** **Add offer** → choose the `yearly` base plan:
    - Offer ID: `trial-7d`
@@ -187,8 +191,9 @@ offer `trial-7d` on `yearly`.
 
 The app shows "7 days free" only when Google Play says the person can still get the trial.
 Someone who already had Lately Pro on that Google account sees "Subscribe for
-$29.99/year" instead. The "Save 37%" pill on the yearly card is worked out from the real
-prices ($29.99 against 12 × $3.99), so it changes if you change prices.
+$39.99/year" instead. The "Save 33%" pill on the yearly card is worked out from the real
+prices ($39.99 against 12 × $4.99), so it changes if you change prices; in India it reads
+"Save 44%" (₹999 against 12 × ₹149).
 
 ## Part 5. Connect RevenueCat to Google Play
 
@@ -351,7 +356,7 @@ You need: Parts 1 to 6 done; a build on a testing track (the closed test you run
 4. Yearly is preselected. Tap **Try 7 days free**. Google Play's sheet should offer a test
    card such as "Test card, always approves". **If it only offers your real card, stop:**
    the account isn't a license tester and you would be charged.
-5. Confirm. The app shows "You're on Pro" and "Unlimited saves are on." Account now shows
+5. Confirm. The app shows "You're on Pro" and "You can save 500 reels a month." Account now shows
    "Lately Pro". If it shows "Turning Pro on" instead, Google Play has confirmed the purchase
    but the backend hasn't heard yet (no secret key, or the webhook is late). Tap **Check
    again** after a minute.
@@ -421,7 +426,7 @@ otherwise at `EXPIRATION`. Users can also ask Google for a refund themselves
 its stored billing events. It does **not** cancel the Google Play subscription; for Pro
 users (and anyone the store already reports as Pro) the delete confirmation says "Deleting
 your account doesn't cancel your Google Play subscription. Cancel it in Google Play first."
-Everyone else on a build with the store, except lifetime accounts, sees "If you subscribed to
+Everyone else on a build with the store, except Pro Max grants, sees "If you subscribed to
 Lately Pro, deleting your account doesn't cancel it. Cancel it in Google Play first.", since a
 subscription in account hold reads as free here. If they didn't cancel, you can cancel it for them
 in Play Console → Order management → **Cancel subscription**. Events that arrive later for
@@ -440,9 +445,12 @@ of the Pro screen.
 that restored and RevenueCat sends `TRANSFER`. The old account goes back to free. The new
 account gets Pro at once with the secret key; without it, only at its next renewal.
 
-**Lifetime plans.** A profile with `plan = 'lifetime'` is never changed by billing events.
-To give someone free Pro by hand, set it in the SQL editor:
-`update public.profiles set plan = 'lifetime' where email = '...';`
+**Plans given by hand.** There is no lifetime plan any more (0023 turned any into `pro`). A
+profile with `plan = 'max'` (Pro Max, 2,000 saves a month) is never changed by billing events;
+until Pro Max is sold, that is how to give it, in the SQL editor:
+`update public.profiles set plan = 'max' where id = (select id from auth.users where email = '...');`
+To give free Pro instead, set `plan = 'pro', plan_expires_at = null, plan_changed_at = 'infinity'`
+(the `infinity` makes billing events leave it alone).
 
 ## Troubleshooting
 

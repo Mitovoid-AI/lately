@@ -11,7 +11,8 @@ Two modes, picked by REVENUECAT_SECRET_API_KEY:
 - no key: the event's own fields decide (the table in `plan_changes_from_event`).
   A TRANSFER can only take the plan away from the old user; granting the new
   one needs the key.
-Nothing here inserts profiles, and a `lifetime` plan is never changed.
+Nothing here inserts profiles. Billing sells Pro only; a `max` plan (Pro Max, not sold
+until Ask Lately, #59/#60) is a manual grant and is never changed here.
 """
 
 from __future__ import annotations
@@ -44,7 +45,7 @@ EFFECTIVE_PLAN_SQL = (
     "case when public.has_paid_plan(p.plan, p.plan_expires_at) then p.plan else 'free' end"
 )
 EFFECTIVE_EXPIRY_SQL = (
-    "case when p.plan = 'pro' and public.has_paid_plan(p.plan, p.plan_expires_at) "
+    "case when p.plan in ('pro', 'max') and public.has_paid_plan(p.plan, p.plan_expires_at) "
     "then p.plan_expires_at end"
 )
 
@@ -206,7 +207,7 @@ _APPLY_SQL = """
 with upd as (
   update public.profiles
      set plan = $2, plan_expires_at = $3, plan_changed_at = $4
-   where id = $1 and plan <> 'lifetime'
+   where id = $1 and plan <> 'max'
      and (plan_changed_at is null or plan_changed_at <= $4)
   returning plan)
 select coalesce((select plan from upd), (select plan from public.profiles where id = $1))
@@ -217,17 +218,17 @@ async def apply_plan(
     con: asyncpg.Connection, user_id: UUID, active: bool,
     expires_at: datetime | None, changed_at: datetime,
 ) -> str | None:
-    """Set a user's plan to pro (active) or free. Skipped for a `lifetime` plan and
-    when `changed_at` is older than the update that last set the plan (a stale,
-    out-of-order event; plan_changed_at = 'infinity' by hand pins a manual grant).
-    Then waiting saves are promoted as the plan allows (all of them on Pro).
+    """Set a user's plan to pro (active) or free. Skipped for a `max` plan (a manual
+    grant until Pro Max is sold) and when `changed_at` is older than the update that last
+    set the plan (a stale, out-of-order event; plan_changed_at = 'infinity' by hand pins a
+    manual grant). Then waiting saves are promoted as the plan's monthly limit allows.
     Returns the plan the profile has afterwards, or None when there is no such
     profile (nothing is ever inserted)."""
     plan: str | None = await con.fetchval(
         _APPLY_SQL, user_id, "pro" if active else "free", expires_at, changed_at)
     if plan is not None:
-        # Upgrading makes every waiting save a card now (#56); on the free plan this
-        # promotes only what the month's limit has room for (usually nothing).
+        # Upgrading makes waiting saves cards now (#56), up to the new plan's monthly limit
+        # (#60); on the free plan only what the month has room for (usually nothing).
         await con.execute("select public.promote_waiting_saves($1)", user_id)
     return plan
 

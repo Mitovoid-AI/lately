@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: November 24, 2026
+Last updated: November 30, 2026
 
 Lately saves the Instagram reels you share to it, turns each one into a card you can search, and keeps your reasons for saving it. This policy explains what Lately stores, who helps process it, and how to delete it.
 
@@ -13,7 +13,7 @@ Lately saves the Instagram reels you share to it, turns each one into a card you
 - **Cards Lately makes from your saves.** For each saved reel, Lately reads its public content (caption, thumbnail, and the audio, which is transcribed to text) and derives a card from it: a title, a summary, steps, places, tags and a category. To make search work, Lately also computes search data (text indexes and numeric "embeddings") from your cards and notes.
 - **Saving by Instagram message (optional).** If you connect Instagram in Lately's settings, Lately stores the ID Instagram uses for your account in conversations with Lately's Instagram account (not your username or password), which Lately account it belongs to, and when you connected. Messages you send to Lately's Instagram account are read to find a reel link, a connection code or a note. Lately keeps the reel link (as a save) and the note, plus each message's ID for up to 7 days so a message delivered twice is saved once; it does not keep the rest of the message. Lately replies in the same conversation to tell you what happened.
 - **Your stacks and settings.** The collections you create and which saves are in them, and your reading preferences (font, text size, theme).
-- **Usage limits.** How many reels you have saved this month, so the free plan's monthly limit can be applied.
+- **Usage limits.** How many reels you have saved this month, so your plan's monthly limit can be applied.
 - **Your plan.** Whether you are on the free plan or Lately Pro, when your current paid period ends, and the subscription updates RevenueCat sends Lately (for example: purchased, renewed, canceled, expired). These updates contain your account ID, the plan, its price and currency, the country of purchase, dates and Google Play's transaction ID. Lately never receives your card or other payment details.
 
 On your phone, Lately also keeps a few things locally: your sign-in session, links you shared while offline (until they are sent), a shared link waiting for you to sign in, and your recent searches.

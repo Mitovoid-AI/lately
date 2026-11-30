@@ -305,6 +305,23 @@ test("on the free plan the limit is final: no sync, no retry", async () => {
   expect(syncPlan).not.toHaveBeenCalled();
 });
 
+test("on a paid plan a waiting reel names the plan's limit and offers no Pro (#60)", async () => {
+  mockParams = { text: link("PAIDWAIT") };
+  const api = demoApi();
+  api.setPlan("pro");
+  jest.spyOn(api, "createSave").mockResolvedValue({ reel_id: "s-paid", deduped: false, status: "waiting" });
+  await renderWithProviders(<SaveSheetScreen />, { api });
+  expect(await screen.findByText("Kept for later")).toBeTruthy();
+  expect(
+    await screen.findByText(
+      "You've used this month's 500 saves on your plan, so Lately kept the link but hasn't made a card yet. It becomes one on Nov 1.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Make it a card now with Pro" })).toBeNull();
+  await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+  expect(mockRouter.back).toHaveBeenCalled();
+});
+
 test("a Pro member's save goes through in demo mode, where the free limit no longer applies", async () => {
   mockParams = { text: link("QUOTA") };
   const api = demoApi();

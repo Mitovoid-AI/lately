@@ -1,6 +1,6 @@
 # Terms of Service
 
-Last updated: October 22, 2026
+Last updated: November 30, 2026
 
 These terms cover your use of the Lately app and service. By creating an account or using Lately, you agree to them.
 
@@ -31,11 +31,11 @@ Do not use Lately to:
 
 ## Plans and limits
 
-The free plan includes a monthly number of saves, shown in the app. We may change the free plan's limits. If we lower them, we will tell you in the app before the change takes effect.
+Every plan includes a monthly number of saves, shown in the app: 20 on the free plan and 500 on Lately Pro. A reel saved past the month's limit is kept and becomes a card when the next month starts. We may change these limits. If we lower them, we will tell you in the app before the change takes effect.
 
 ## Lately Pro subscriptions
 
-- **What Pro includes.** Lately Pro removes the free plan's monthly save limit. Everything else in Lately works the same on both plans.
+- **What Pro includes.** Lately Pro raises the monthly limit to 500 saves and adds read-only API keys that let agents and tools (such as Claude) read your saves. Everything else in Lately works the same on both plans.
 - **Price and billing.** Pro is sold as a monthly or yearly subscription through Google Play. The price, currency and billing period are shown in the app and on Google Play's purchase screen before you confirm. Google Play charges the payment method on your Google account, and Google Play's terms apply to the payment.
 - **Free trial.** The yearly plan includes a 7-day free trial for new subscribers (Google accounts that have not had Lately Pro before). Unless you cancel before the trial ends, Google Play charges the yearly price when it ends.
 - **Automatic renewal.** A subscription renews automatically at the end of each month or year until you cancel. If the price changes, Google Play tells you before the new price applies to your subscription.

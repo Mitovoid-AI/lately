@@ -7,7 +7,7 @@ import { useBilling } from "../../billing/BillingProvider";
 import { openManageSubscription } from "../../billing/manage";
 import { PRO_CONFIRMING } from "../../billing/plans";
 import { BillingError } from "../../billing/types";
-import { countOf } from "../../lib/counts";
+import { groupDigits } from "../../lib/counts";
 import { shortDate } from "../../lib/dates";
 import { haptic } from "../../lib/haptics";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -18,9 +18,9 @@ import { useToast } from "../Toast";
 import { longDate } from "./longDate";
 import { SettingsRow, SettingsSection } from "./SettingsSection";
 
-const PLAN_TITLE: Record<Me["plan"], string> = { free: "Free plan", pro: "Lately Pro", lifetime: "Lifetime" };
+const PLAN_TITLE: Record<Me["plan"], string> = { free: "Free plan", pro: "Lately Pro", max: "Lately Pro Max" };
 
-/** Account > Plan: what the person is on, how much of the free limit is used, and how to change it. */
+/** Account > Plan: what the person is on, how much of the month's limit is used, and how to change it. */
 export function PlanSection({ me }: { me: Me }) {
   const { colors } = useTheme();
   const router = useRouter();
@@ -92,29 +92,28 @@ export function PlanSection({ me }: { me: Me }) {
   const used = me.saves_this_month;
   const limit = Math.max(me.saves_limit, 1);
 
-  // The calendar while saves are capped by the month, the infinity mark once they aren't.
-  const planIcon = me.plan === "free" ? "calendar-today" : "all-inclusive";
-
+  // Every plan has a monthly limit (#60), so every plan shows how much of it is used.
   return (
-    <SettingsSection icon={planIcon} title={PLAN_TITLE[me.plan]}>
+    <SettingsSection icon="calendar-today" title={PLAN_TITLE[me.plan]}>
+      <Text className="font-sans-semibold text-body text-ink">
+        {`${used} of ${groupDigits(me.saves_limit)} ${me.saves_limit === 1 ? "save" : "saves"} this month`}
+      </Text>
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityValue={{ min: 0, max: limit, now: Math.min(used, limit) }}
+        className="mt-2 h-2 overflow-hidden rounded-full bg-hairline"
+      >
+        <View className="h-2 rounded-full bg-accent" style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
+      </View>
+      <Text className="mt-2 font-sans text-meta text-ink-2">{`Resets on ${shortDate(me.resets_on)}`}</Text>
       {me.plan === "free" ? (
         <>
-          <Text className="font-sans-semibold text-body text-ink">{`${used} of ${countOf(me.saves_limit, "save")} this month`}</Text>
-          <View
-            accessible
-            accessibilityRole="progressbar"
-            accessibilityValue={{ min: 0, max: limit, now: Math.min(used, limit) }}
-            className="mt-2 h-2 overflow-hidden rounded-full bg-hairline"
-          >
-            <View className="h-2 rounded-full bg-accent" style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
-          </View>
-          <Text className="mt-2 font-sans text-meta text-ink-2">{`Resets on ${shortDate(me.resets_on)}`}</Text>
           {testBuild ? testBuildNote : <Button title="Upgrade to Pro" onPress={() => router.push("/pro")} className="mt-4" />}
           {restoreRow}
         </>
       ) : (
         <>
-          <Text className="font-sans-semibold text-body text-ink">Unlimited saves</Text>
           {ends ? <Text className="mt-1 font-sans text-meta text-ink-2">{`Renews or ends on ${ends}`}</Text> : null}
           {me.plan === "pro" ? (
             <>

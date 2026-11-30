@@ -16,7 +16,7 @@ export function createDemoBilling(
   const delayMs = o.delayMs ?? DEMO_PURCHASE_MS;
   const now = o.now ?? Date.now;
   const listeners = new Set<(proActive: boolean) => void>();
-  // A lifetime grant isn't a store subscription: the store has nothing to say about it.
+  // A Pro Max grant isn't a store subscription (#60): the store has nothing to say about it.
   const proActive = () => demo.currentPlan() === "pro";
   const lasts = (id: PlanId) => (id === "yearly" ? 365 : 30) * DAY;
 

@@ -64,12 +64,15 @@ CODE_FAILED = ("That code didn't work. Get a new one in the Lately app: Account 
 CONNECT_FIRST = ("To save reels here, connect your Lately account first: in the Lately app open "
                  "Account and settings, then Save from Instagram DMs, and send me the code it shows.")
 SAVED = "Saved to Lately. Your card will be ready in about 30 seconds."
-# Added to SAVED on the free plan when this many free saves or fewer are left this month
-# (#56; the app's quota banner uses the same number, QUOTA_BANNER_AT).
+# Added to SAVED when this many saves or fewer are left this month, on any plan (#56, #60;
+# the app's quota banner uses the same number, QUOTA_BANNER_AT).
 SAVES_LEFT_WARN_AT = 3
-# Past the free monthly limit the reel waits (#56): {limit} saves, ready on {date} ("1 Dec").
+# Past the monthly limit the reel waits (#56): {limit} saves, ready on {date} ("1 Dec").
 WAITING = ("That's past this month's {limit} free saves, so I kept the link but haven't made "
            "a card yet. It'll be ready on {date}, or right away with Lately Pro.")
+# The same on a paid plan, whose limit is bigger but real (#60): no Pro offer.
+WAITING_PAID = ("That's past this month's {limit} saves on your plan, so I kept the link but "
+                "haven't made a card yet. It'll be ready on {date}.")
 ALREADY_WAITING = "That one is already waiting in your Lately library."
 # The second reply, once the card is made (worker deliver stage, #48). Instagram allows
 # replies only within 24 hours of the person's last message, so a card ready later than
@@ -79,8 +82,10 @@ CARD_READY_UNTITLED = "Your card is ready in Lately."
 READY_REPLY_WINDOW_HOURS = 23
 ALREADY_SAVED = "That one is already in your Lately library."
 # Over the monthly limit with the waiting list full (save_reel's QUOTA_EXCEEDED since 0020).
-QUOTA_REACHED = ("Your waiting list is full, so I couldn't keep this one. Lately Pro in the app "
-                 "gives you unlimited saves, or delete some waiting reels in the app.")
+QUOTA_REACHED = ("Your waiting list is full, so I couldn't keep this one. Delete some waiting "
+                 "reels in the app, or get 500 saves a month with Lately Pro.")
+QUOTA_REACHED_PAID = ("Your waiting list is full, so I couldn't keep this one. Delete some "
+                      "waiting reels in the app to make room.")
 TOO_MANY = "That's a lot of saves at once. Try again in a little while."
 NOT_A_REEL = "That link isn't a reel or post."
 NOTE_ADDED = "Added your note."
@@ -444,7 +449,8 @@ async def _save(db: asyncpg.Pool, sender: str, user_id: uuid.UUID, url: str,
     except asyncpg.PostgresError as exc:
         mapped = jobs.map_rpc_error(exc)
         if isinstance(mapped, jobs.QuotaExceeded):
-            return QUOTA_REACHED
+            usage = await db.fetchrow(_USAGE_SQL, user_id)
+            return QUOTA_REACHED_PAID if usage is not None and usage["paid"] else QUOTA_REACHED
         if isinstance(mapped, jobs.RateLimited):
             return TOO_MANY
         if isinstance(mapped, jobs.BadUrl):
@@ -458,18 +464,20 @@ async def _save(db: asyncpg.Pool, sender: str, user_id: uuid.UUID, url: str,
         return ALREADY_WAITING if row["status"] == "waiting" else ALREADY_SAVED
     usage = await db.fetchrow(_USAGE_SQL, user_id)
     if row["status"] == "waiting":
-        return WAITING.format(limit=usage["saves_limit"], date=_day_month(usage["resets_on"]))
-    if usage is not None and not usage["paid"]:
+        text = WAITING_PAID if usage["paid"] else WAITING
+        return text.format(limit=usage["saves_limit"], date=_day_month(usage["resets_on"]))
+    if usage is not None:
         left = max(usage["saves_limit"] - usage["used"], 0)
         if left <= SAVES_LEFT_WARN_AT:
-            return f"{SAVED} {_saves_left(left)}"
+            return f"{SAVED} {_saves_left(left, free=not usage['paid'])}"
     return SAVED
 
 
-# The user's monthly usage as save_reel() counts it (0020): save_events this month.
+# The user's monthly usage as save_reel() counts it (0020): save_events this month, against
+# the plan's limit (0023: 20 free, 500 Pro, 2,000 Pro Max).
 _USAGE_SQL = """
 select public.has_paid_plan(p.plan, p.plan_expires_at) as paid,
-       p.saves_free_limit as saves_limit,
+       public.monthly_save_limit(p.plan, p.plan_expires_at, p.saves_free_limit) as saves_limit,
        (select count(*) from public.save_events e
          where e.auth_user_id = p.id
            and e.created_at >= date_trunc('month', now())) as used,
@@ -485,10 +493,11 @@ def _day_month(day: date) -> str:
     return f"{day.day} {_MONTHS[day.month - 1]}"
 
 
-def _saves_left(left: int) -> str:
+def _saves_left(left: int, *, free: bool = True) -> str:
+    kind = "free save" if free else "save"
     if left == 0:
-        return "That was your last free save this month."
-    return f"{left} free save{'' if left == 1 else 's'} left this month."
+        return f"That was your last {kind} this month."
+    return f"{left} {kind}{'' if left == 1 else 's'} left this month."
 
 
 def shared_caption(msg: Incoming) -> str | None:

@@ -1,4 +1,5 @@
-"""has_paid_plan() and the save quota (save_reel() and the reels insert trigger)."""
+"""has_paid_plan(), monthly_save_limit() and the save quota (save_reel() and the reels
+insert trigger): 20 free, 500 Pro, 2,000 Pro Max a month (0023, #60)."""
 
 import asyncpg
 import pytest
@@ -28,20 +29,42 @@ async def insert_reel(db, uid, code):
     ("pro", days(30), True),
     ("pro", days(-0.5), True),  # one day of slack for a late renewal webhook
     ("pro", days(-2), False),
-    ("lifetime", None, True),
-    ("lifetime", days(-400), True),
+    ("max", None, True),
+    ("max", days(-2), False),
+    ("lifetime", None, False),  # no longer a plan (0023)
     (None, None, False),
 ])
 async def test_has_paid_plan(db, plan, expires, paid):
     assert await db.fetchval("select public.has_paid_plan($1, $2)", plan, expires) is paid
 
 
-async def test_pro_with_a_future_or_missing_expiry_has_no_cap(db, make_user, set_plan):
+@pytest.mark.parametrize("plan, expires, limit", [
+    ("free", None, 20),
+    ("pro", None, 500),
+    ("pro", days(30), 500),
+    ("pro", days(-2), 20),  # lapsed beyond the slack: the free limit again
+    ("max", None, 2000),
+    ("max", days(-2), 20),
+])
+async def test_monthly_save_limit(db, plan, expires, limit):
+    assert await db.fetchval("select public.monthly_save_limit($1, $2, 20)",
+                             plan, expires) == limit
+
+
+async def fill_month(db, uid, n):
+    """n saves already counted this month, as save_reel() counts them (save_events)."""
+    await db.execute("insert into public.save_events (auth_user_id) "
+                     "select $1::uuid from generate_series(1, $2::int)", uid, n)
+
+
+async def test_pro_gets_500_saves_a_month_whatever_the_free_limit(db, make_user, set_plan):
     for expires in (None, days(30)):
         uid = await make_user()
         await set_plan(uid, "pro", expires, limit=1)
         for code in ("P1", "P2", "P3"):
-            assert (await save(db, uid, code))["deduped"] is False
+            assert (await save(db, uid, code))["status"] == "pending"
+        await fill_month(db, uid, 497)  # 500 used
+        assert (await save(db, uid, "P4"))["status"] == "waiting"  # past it: it waits (#56)
 
 
 async def test_an_expired_pro_is_capped_again_by_save_reel(db, make_user, set_plan):
@@ -81,11 +104,40 @@ async def test_renewing_lifts_the_cap_again(db, make_user, set_plan):
         uid) == "pending"
 
 
-async def test_lifetime_has_no_cap_whatever_the_expiry(db, make_user, set_plan):
+async def test_pro_max_gets_2000_saves_a_month(db, make_user, set_plan):
     uid = await make_user()
-    await set_plan(uid, "lifetime", days(-400), limit=1)
-    for code in ("L1", "L2", "L3"):
-        await save(db, uid, code)
+    await set_plan(uid, "max", None, limit=1)
+    await fill_month(db, uid, 1999)
+    assert (await save(db, uid, "M1"))["status"] == "pending"
+    assert (await save(db, uid, "M2"))["status"] == "waiting"
+
+
+async def test_the_insert_trigger_caps_pro_at_500_too(db, make_user, set_plan):
+    uid = await make_user()
+    await set_plan(uid, "pro", days(30), limit=1)
+    await fill_month(db, uid, 499)
+    await insert_reel(db, uid, "TP1")
+    with pytest.raises(asyncpg.RaiseError, match="QUOTA_EXCEEDED"):
+        await insert_reel(db, uid, "TP2")
+
+
+async def test_going_pro_promotes_waiting_saves_only_up_to_500(db, make_user, set_plan):
+    uid = await make_user()
+    await set_plan(uid, "free", None, limit=1)
+    await save(db, uid, "W0")
+    for code in ("W1", "W2", "W3"):
+        assert (await save(db, uid, code))["status"] == "waiting"
+    await fill_month(db, uid, 497)  # 498 used: room for two more on Pro
+    await set_plan(uid, "pro", days(30), limit=1)
+    assert await db.fetchval("select public.promote_waiting_saves($1)", uid) == 2
+    assert await db.fetchval("select count(*) from public.reels where auth_user_id = $1 "
+                             "and status = 'waiting'", uid) == 1
+
+
+async def test_lifetime_is_no_longer_a_plan(make_user, set_plan):
+    uid = await make_user()
+    with pytest.raises(asyncpg.CheckViolationError):
+        await set_plan(uid, "lifetime")
 
 
 async def test_billing_events_are_closed_to_client_roles(db):
@@ -99,6 +151,9 @@ async def test_billing_events_are_closed_to_client_roles(db):
     assert await db.fetchval(
         "select has_function_privilege('authenticated',"
         " 'public.has_paid_plan(text, timestamptz)', 'execute')") is False
+    assert await db.fetchval(
+        "select has_function_privilege('authenticated',"
+        " 'public.monthly_save_limit(text, timestamptz, int)', 'execute')") is False
 
 
 async def test_a_billing_event_id_is_unique(db):

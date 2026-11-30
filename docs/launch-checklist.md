@@ -38,7 +38,7 @@ Instagram often blocks data-centre IPs. The app also sends what the phone reads 
 
 ## 4. Payments (day 2, about 2 hours)
 
-Lately Pro is built: $3.99 a month, or $29.99 a year with a 7-day free trial, sold through Google Play Billing and RevenueCat, with a backend webhook that turns Pro on and off. Follow **`docs/billing-setup.md`** in order. Google won't let you create the subscription until a build with billing is uploaded, so Part 3 (first upload) comes before Part 4 (the subscription).
+Lately Pro is built: $4.99 a month, or $39.99 a year with a 7-day free trial (India: ₹149 and ₹999, #60), sold through Google Play Billing and RevenueCat, with a backend webhook that turns Pro on and off. Follow **`docs/billing-setup.md`** in order. Google won't let you create the subscription until a build with billing is uploaded, so Part 3 (first upload) comes before Part 4 (the subscription).
 
 | Setting | Where | What it does |
 |---|---|---|

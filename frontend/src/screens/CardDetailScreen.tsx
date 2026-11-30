@@ -535,11 +535,11 @@ export function CardDetailScreen() {
         </Reveal>
 
         {card.status === "waiting" ? (
-          // Kept past the month's free saves (#56): when it becomes a card, and how to hurry it.
+          // Kept past the month's saves (#56, #60): when it becomes a card, and how to hurry it.
           <Reveal index={next()} style={{ marginTop: 16 }}>
             <Text className="font-sans text-body text-ink-2">
               {me && me.plan !== "free"
-                ? "Your Pro plan is turning this into a card now."
+                ? `Past this month's saves on your plan, so this isn't a card yet. It becomes one ${readyWhen(me.resets_on)}.`
                 : `Past this month's free saves, so this isn't a card yet. It becomes one ${readyWhen(me?.resets_on)}, or right away with Pro.`}
             </Text>
             <Button

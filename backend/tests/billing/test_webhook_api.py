@@ -222,14 +222,14 @@ async def test_an_older_event_arriving_late_is_ignored(send, make_event, make_us
     assert (await profile(uid))["plan"] == "free"
 
 
-async def test_a_lifetime_plan_is_never_changed(send, make_event, make_user, profile, set_plan):
+async def test_a_pro_max_grant_is_never_changed(send, make_event, make_user, profile, set_plan):
     uid = await make_user()
-    await set_plan(uid, "lifetime")
+    await set_plan(uid, "max")
     for kind in ("EXPIRATION", "INITIAL_PURCHASE", "RENEWAL"):
         r = await send(make_event(kind, uid, expires=days(-2), at=days(0)))
         assert r.status_code == 200
     p = await profile(uid)
-    assert p["plan"] == "lifetime" and p["plan_expires_at"] is None
+    assert p["plan"] == "max" and p["plan_expires_at"] is None
 
 
 async def test_a_manual_grant_pinned_with_infinity_ignores_every_event(

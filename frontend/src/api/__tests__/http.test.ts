@@ -384,14 +384,16 @@ describe("syncPlan (POST /billing/sync)", () => {
     expect(headersOf(f).Authorization).toBe("Bearer tok-1");
   });
 
-  test("free, lifetime and a missing expiry", async () => {
+  test("free, Pro Max, a missing expiry, and the retired lifetime plan read as free", async () => {
     const f = fakeFetch(
       { status: 200, body: { plan: "free", plan_expires_at: null } },
+      { status: 200, body: { plan: "max" } },
       { status: 200, body: { plan: "lifetime" } },
     );
     const { api } = setup(f);
     await expect(api.syncPlan()).resolves.toEqual({ plan: "free", plan_expires_at: null });
-    await expect(api.syncPlan()).resolves.toEqual({ plan: "lifetime", plan_expires_at: null });
+    await expect(api.syncPlan()).resolves.toEqual({ plan: "max", plan_expires_at: null });
+    await expect(api.syncPlan()).resolves.toEqual({ plan: "free", plan_expires_at: null });
   });
 
   test("a plan the app doesn't know reads as free", async () => {
