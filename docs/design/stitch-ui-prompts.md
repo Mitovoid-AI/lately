@@ -271,8 +271,8 @@ Create "01b Check your email": envelope icon, Fraunces title "Check your inbox",
 ```
 Create "07 Account": back arrow and title "Account". A row with avatar, "Riya Sharma",
 "riya@gmail.com". A plan block: label "FREE PLAN", "12 of 20 saves used this month", a
-marigold progress bar at 60%, "Resets on 1 Nov". A row "Lately Pro — unlimited saves and
-smarter search · ₹299/month" with a chevron. Then plain rows: "Privacy", "Help",
+marigold progress bar at 60%, "Resets on 1 Nov". A row "Lately Pro — 500 saves a month and
+agent access · ₹149/month" with a chevron. Then plain rows: "Privacy", "Help",
 "Sign out" (danger red text). No cards inside cards.
 ```
 

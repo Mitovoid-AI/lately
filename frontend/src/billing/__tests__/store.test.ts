@@ -38,8 +38,8 @@ function pkg(o: {
   } as unknown as PurchasesPackage;
 }
 
-const ANNUAL = pkg({ id: "$rc_annual", price: 29.99, priceString: "$29.99", period: "P1Y", perMonth: "$2.50", free: { unit: "DAY", value: 7 } });
-const MONTHLY = pkg({ id: "$rc_monthly", price: 3.99, priceString: "$3.99", period: "P1M" });
+const ANNUAL = pkg({ id: "$rc_annual", price: 39.99, priceString: "$39.99", period: "P1Y", perMonth: "$3.33", free: { unit: "DAY", value: 7 } });
+const MONTHLY = pkg({ id: "$rc_monthly", price: 4.99, priceString: "$4.99", period: "P1M" });
 
 function setup(
   over: Record<string, unknown> = {},
@@ -217,8 +217,8 @@ describe("plans", () => {
   test("the current offering's annual and monthly packages become the two plans, yearly first", async () => {
     const { client } = setup();
     expect(await client.getPlans()).toEqual([
-      { id: "yearly", price: "$29.99", amount: 29.99, currency: "USD", period: "year", perMonth: "$2.50", trialDays: 7 },
-      { id: "monthly", price: "$3.99", amount: 3.99, currency: "USD", period: "month", perMonth: null, trialDays: null },
+      { id: "yearly", price: "$39.99", amount: 39.99, currency: "USD", period: "year", perMonth: "$3.33", trialDays: 7 },
+      { id: "monthly", price: "$4.99", amount: 4.99, currency: "USD", period: "month", perMonth: null, trialDays: null },
     ]);
   });
 
@@ -242,7 +242,7 @@ describe("plans", () => {
   });
 
   test("the trial shows only when the store offers it to this person (a free phase on the default offer)", () => {
-    const withTrial = (free: FreePhase) => pkg({ id: "a", price: 29.99, priceString: "$29.99", period: "P1Y", free });
+    const withTrial = (free: FreePhase) => pkg({ id: "a", price: 39.99, priceString: "$39.99", period: "P1Y", free });
     expect(toOffer("yearly", withTrial({ unit: "WEEK", value: 1 })).trialDays).toBe(7);
     expect(toOffer("yearly", withTrial(null)).trialDays).toBeNull();
     expect(toOffer("yearly", withTrial({ unit: "MONTH", value: 1 })).trialDays).toBe(30);
@@ -250,9 +250,9 @@ describe("plans", () => {
   });
 
   test("the per-month price falls back to the number the store gave", () => {
-    const p = pkg({ id: "a", price: 29.99, priceString: "$29.99", period: "P1Y", perMonth: null, perMonthNumber: 2.4992 });
-    expect(toOffer("yearly", p).perMonth).toBe("$2.50");
-    const none = pkg({ id: "a", price: 29.99, priceString: "$29.99", period: "P1Y" });
+    const p = pkg({ id: "a", price: 39.99, priceString: "$39.99", period: "P1Y", perMonth: null, perMonthNumber: 3.3325 });
+    expect(toOffer("yearly", p).perMonth).toBe("$3.33");
+    const none = pkg({ id: "a", price: 39.99, priceString: "$39.99", period: "P1Y" });
     expect(toOffer("yearly", none).perMonth).toBeNull();
   });
 });

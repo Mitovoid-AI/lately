@@ -53,7 +53,7 @@ class FakeRevenueCat:
         """Give `user` the entitlement. `sandbox` also records the purchase behind it
         (a subscription, or a one-time purchase) with that is_sandbox flag; left None,
         RevenueCat's reply says nothing about the purchase."""
-        product = "lately_pro:lifetime" if one_time else "lately_pro:yearly"
+        product = "lately_pro:one_time" if one_time else "lately_pro:yearly"
         self.entitlements[str(user)] = {
             "expires_date": None if expires is None else iso_z(expires),
             "product_identifier": product, **extra}

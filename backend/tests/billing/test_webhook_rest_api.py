@@ -77,7 +77,7 @@ async def test_an_entitlement_that_ended_reads_as_free(
     assert p["plan"] == "free" and p["plan_expires_at"] == ended
 
 
-async def test_a_lifetime_entitlement_has_no_expiry(send, rc, make_event, make_user, profile):
+async def test_an_entitlement_without_expiry_gives_pro_without_one(send, rc, make_event, make_user, profile):
     uid = await make_user()
     rc.grant(uid, None)
     await send(make_event("NON_RENEWING_PURCHASE", uid))
