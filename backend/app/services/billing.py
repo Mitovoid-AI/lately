@@ -366,3 +366,25 @@ async def apply_changes(
         if plan is not None:
             applied[change.user_id] = plan
     return applied
+
+# --------------------------------------------------------------------------- #
+# Plan limits utilities
+# --------------------------------------------------------------------------- #
+
+# Updated plan limits: free, pro, and max (formerly 'lifetime')
+# Legacy 'lifetime' entries are treated as 'pro' to preserve existing data.
+PLAN_LIMITS = {
+    "free": 20,
+    "pro": 500,
+    "max": 2000,
+}
+
+def _normalize_plan(plan: str) -> str:
+    """Map legacy plan names to current ones."""
+    return "pro" if plan == "lifetime" else plan
+
+def get_plan_limit(plan: str) -> int:
+    """Return the monthly saves limit for the provided plan name.
+    Unknown plans default to the free tier limit."""
+    normalized = _normalize_plan(plan)
+    return PLAN_LIMITS.get(normalized, PLAN_LIMITS["free"])
