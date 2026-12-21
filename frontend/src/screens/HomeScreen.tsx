@@ -15,6 +15,7 @@ import { AttentionBanner, QUOTA_BANNER_AT, QueuedBanner, QuotaBanner, WaitingBan
 import { waitingSubtitle, waitingTitle } from "../lib/waiting";
 import { FirstRun } from "../components/home/FirstRun";
 import { SearchFrontDoor } from "../components/home/SearchFrontDoor";
+import { Arrive, useArrivals } from "../components/motion/Arrive";
 import { PressableScale } from "../components/motion/PressableScale";
 import { Reveal, useEntranceWindow } from "../components/motion/Reveal";
 import { ReelCard } from "../components/ReelCard";
@@ -105,6 +106,9 @@ export function HomeScreen() {
   // Cards stagger in when content arrives and again for each new filter; cards mounted later
   // by scrolling simply appear, so the list never flickers.
   const entrance = useEntranceWindow(view, !isLoading);
+  // A save that lands at the top while Home is open drops in with a brief ring (UX-16).
+  const savedIds = useMemo(() => saves.map((s) => s.id), [saves]);
+  const arrivals = useArrivals(savedIds, !all.isLoading);
 
   // Scroll drives the header hairline.
   const scrollY = useSharedValue(0);
@@ -118,10 +122,12 @@ export function HomeScreen() {
   const renderItem = useCallback(
     ({ item, index }: { item: Save; index: number }) => (
       <Reveal index={index} enabled={entrance} style={{ width: itemWidth }}>
-        <ReelCard save={item} now={now} href={`/reel/${item.id}`} />
+        <Arrive active={arrivals.has(item.id)}>
+          <ReelCard save={item} now={now} href={`/reel/${item.id}`} />
+        </Arrive>
       </Reveal>
     ),
-    [entrance, itemWidth, now],
+    [entrance, itemWidth, now, arrivals],
   );
 
   const listHeader = (
