@@ -198,7 +198,7 @@ function Hero({
   if (card.status === "pending") {
     // No words here: the step tracker under the title says what is happening.
     return (
-      <Thumb uri={null} aspect={HERO_ASPECT} radius={HERO_RADIUS} className="border border-hairline">
+      <Thumb uri={null} aspect={HERO_ASPECT} radius={HERO_RADIUS} outline>
         <Skeleton style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
         <View className="flex-1 items-center justify-center">
           <Icon name="movie" size={40} color={colors.ink3} />
@@ -210,7 +210,7 @@ function Hero({
   if (card.status === "partial" || card.status === "waiting" || !card.thumbnail_url) {
     const waiting = card.status === "waiting";
     return (
-      <Thumb uri={null} aspect={HERO_ASPECT} radius={HERO_RADIUS} className="border border-hairline">
+      <Thumb uri={null} aspect={HERO_ASPECT} radius={HERO_RADIUS} outline>
         <View className="flex-1 items-center justify-center bg-raised">
           <Icon name={waiting ? "lock-outline" : "image-not-supported"} size={40} color={colors.ink3} />
           <Text className="mt-2 font-sans-medium text-body text-ink-2">{waiting ? WAITING_LABEL : "Preview unavailable"}</Text>
@@ -225,7 +225,7 @@ function Hero({
       aspect={HERO_ASPECT}
       radius={HERO_RADIUS}
       mediaStyle={mediaStyle}
-      className="border border-hairline"
+      outline
     >
       {openIg}
     </Thumb>
@@ -443,7 +443,7 @@ export function CardDetailScreen() {
         <SkeletonGroup label="Loading card">
           <Skeleton style={{ marginTop: 16, height: 28, width: 120, borderRadius: 999 }} />
           {preview ? (
-            <Text className="mt-2 font-display text-display-lg text-ink">{cardTitle(preview)}</Text>
+            <Text className="mt-2 font-display text-display-lg text-ink" textBreakStrategy="balanced">{cardTitle(preview)}</Text>
           ) : (
             <Skeleton style={{ marginTop: 12, height: 28, width: "80%", borderRadius: 8 }} />
           )}
@@ -460,7 +460,7 @@ export function CardDetailScreen() {
       <Reveal>
         <View className="items-center px-6 pt-16">
           <Icon name={gone ? "search-off" : "cloud-off"} size={40} color={colors.ink3} />
-          <Text accessibilityLiveRegion="polite" className="mt-4 text-center font-display text-display-md text-ink">
+          <Text accessibilityLiveRegion="polite" className="mt-4 text-center font-display text-display-md text-ink" textBreakStrategy="balanced">
             {gone ? "This card isn't here anymore" : "Couldn't load this card"}
           </Text>
           {gone ? null : (
@@ -521,6 +521,7 @@ export function CardDetailScreen() {
           <Text
             accessibilityRole="header"
             className={`${card.category ? "mt-2" : "mt-4"} font-display text-display-lg text-ink`}
+            textBreakStrategy="balanced"
           >
             {title}
           </Text>

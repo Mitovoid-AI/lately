@@ -158,7 +158,7 @@ function ProState({
           </View>
         </PopIn>
         <Reveal index={1}>
-          <Text className="mt-6 text-center font-display-heavy text-ink" style={HERO}>
+          <Text className="mt-6 text-center font-display-heavy text-ink" style={HERO} textBreakStrategy="balanced">
             {confirming ? "Turning Pro on" : plan === "max" ? "You're on Pro Max" : "You're on Pro"}
           </Text>
           <Text className="mt-2 text-center font-sans text-body text-ink-2">
@@ -344,7 +344,7 @@ export function PaywallScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false}>
         <View className="w-full self-center px-4" style={{ maxWidth: MAX_WIDTH }}>
           <Reveal index={0}>
-            <Text accessibilityRole="header" className="mt-2 font-display-heavy text-ink" style={HERO}>
+            <Text accessibilityRole="header" className="mt-2 font-display-heavy text-ink" style={HERO} textBreakStrategy="balanced">
               {`Save ${groupDigits(MONTHLY_SAVES.pro)} reels a month`}
             </Text>
             {/* The one benefit, said once. Cancelling is in the disclosure under the plans. */}

@@ -14,6 +14,7 @@ import { useShake } from "../components/motion/feedback";
 import { TextField } from "../components/TextField";
 import { useToast } from "../components/Toast";
 import { useTheme } from "../theme/ThemeProvider";
+import { TABULAR } from "../theme/typography";
 import { goBack } from "../lib/navigation";
 
 export function CheckEmailScreen() {
@@ -87,7 +88,7 @@ export function CheckEmailScreen() {
                 size="lg"
                 tone="card"
                 inputClassName="text-center font-sans-semibold"
-                inputStyle={{ fontSize: 24, letterSpacing: 8 }}
+                inputStyle={{ fontSize: 24, letterSpacing: 8, ...TABULAR }}
                 className="mt-5"
               />
             </Animated.View>

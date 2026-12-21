@@ -12,6 +12,7 @@ import Animated, {
 import { haptic } from "../lib/haptics";
 import { DURATION, EASE_IN_OUT, EASE_OUT } from "../theme/motion";
 import { useTheme } from "../theme/ThemeProvider";
+import { TOP_HIGHLIGHT } from "./Button";
 import type { IconName } from "./Icon";
 import { Icon } from "./Icon";
 import { AnimatedIcon } from "./motion/AnimatedIcon";
@@ -72,7 +73,7 @@ function TabItem({
       {/* Every icon sits in the same 32 x 56 slot, so all four labels share one baseline. */}
       {action ? (
         // The one filled shape in the bar: saving is what Lately is for.
-        <View className="h-8 w-14 items-center justify-center rounded-full bg-accent">
+        <View className="h-8 w-14 items-center justify-center rounded-full bg-accent" style={TOP_HIGHLIGHT}>
           <Icon name={icon.name} size={24} color={colors.onAccent} />
         </View>
       ) : (

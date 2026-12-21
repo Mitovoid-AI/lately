@@ -10,7 +10,7 @@ import Animated, {
 
 import { useTheme } from "../theme/ThemeProvider";
 import { IconButton } from "./motion/IconButton";
-import { IMAGE_FADE } from "./Thumb";
+import { IMAGE_FADE, MediaOutline } from "./Thumb";
 
 export const LOGO = require("../../assets/stitch/logo.png");
 
@@ -91,11 +91,10 @@ export function Header({
         <View className="-mr-2 flex-row items-center">
           <IconButton label="Account" onPress={onAvatar}>
             {avatarUrl ? (
-              <Image
-                source={{ uri: avatarUrl }}
-                transition={IMAGE_FADE}
-                style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: colors.hairline }}
-              />
+              <View style={{ width: 30, height: 30 }}>
+                <Image source={{ uri: avatarUrl }} transition={IMAGE_FADE} style={{ width: 30, height: 30, borderRadius: 15 }} />
+                <MediaOutline radius={15} />
+              </View>
             ) : (
               <View className="items-center justify-center rounded-full bg-raised" style={{ width: 30, height: 30 }}>
                 <Text className="font-sans-semibold text-meta text-ink">{initial}</Text>

@@ -2,6 +2,7 @@ import { Text, View } from "react-native";
 
 import { countOf } from "../../lib/counts";
 import { useTheme } from "../../theme/ThemeProvider";
+import { TABULAR } from "../../theme/typography";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
 import { IconButton } from "../motion/IconButton";
@@ -98,7 +99,7 @@ export function QuotaBanner({ left, onUpgrade }: { left: number; onUpgrade: () =
     <Reveal>
       <View className="mt-3 flex-row items-center rounded-2xl border border-hairline bg-card py-1 pl-4 pr-2">
         <Icon name={left > 0 ? "info-outline" : "lock-outline"} size={20} color={colors.ink2} />
-        <Text className="ml-3 flex-1 font-sans-semibold text-body text-ink">
+        <Text className="ml-3 flex-1 font-sans-semibold text-body text-ink" style={TABULAR}>
           {left > 0 ? `${countOf(left, "free save")} left this month` : "You've used this month's free saves"}
         </Text>
         <Button title="Upgrade to Pro" variant="ghost" onPress={onUpgrade} />

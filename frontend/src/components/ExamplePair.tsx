@@ -56,7 +56,10 @@ export function ExamplePair({ centered = false }: { centered?: boolean }) {
           <Image source={REEL_IMAGE} contentFit="cover" style={{ width: "100%", height: "100%" }} />
           <View className="absolute inset-0 items-center justify-center">
             <View className="h-10 w-10 items-center justify-center rounded-full bg-scrim">
-              <Icon name="play-arrow" size={20} color={colors.onMedia} />
+              {/* Optical centre: a triangle's weight sits on its flat side, so it is nudged right. */}
+              <View style={{ transform: [{ translateX: 1 }] }}>
+                <Icon name="play-arrow" size={20} color={colors.onMedia} />
+              </View>
             </View>
           </View>
         </View>

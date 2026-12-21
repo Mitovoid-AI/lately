@@ -23,6 +23,7 @@ import { useBilling } from "../billing/BillingProvider";
 import { PRO_CONFIRMING } from "../billing/plans";
 import { Button } from "../components/Button";
 import { Chip } from "../components/Chip";
+import { EdgeFades } from "../components/EdgeFades";
 import { Icon, type IconName } from "../components/Icon";
 import { PressableScale } from "../components/motion/PressableScale";
 import { PopIn, Reveal } from "../components/motion/Reveal";
@@ -106,7 +107,7 @@ function Message({ icon, title, body, children }: { icon: ReactNode; title: stri
         {icon}
         <View className="ml-3 flex-1">
           {/* A live region: the outcome is spoken as it appears (role "alert" is silent on Android). */}
-          <Text accessibilityLiveRegion="polite" accessibilityRole="header" className="font-display text-display-md text-ink">
+          <Text accessibilityLiveRegion="polite" accessibilityRole="header" className="font-display text-display-md text-ink" textBreakStrategy="balanced">
             {title}
           </Text>
           {body ? <Text className="mt-0.5 font-sans text-body text-ink-2">{body}</Text> : null}
@@ -439,7 +440,7 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
   } else if (!outcome) {
     content = (
       <View>
-        <Text className="font-display text-display-md text-ink">Paste a reel link</Text>
+        <Text className="font-display text-display-md text-ink" textBreakStrategy="balanced">Paste a reel link</Text>
         <TextField
           value={input}
           onChangeText={(t) => {
@@ -499,7 +500,7 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
             <SavedCheck size={48} />
           </PopIn>
           <Reveal index={1} style={{ marginLeft: 12, flex: 1 }}>
-            <Text accessibilityLiveRegion="polite" accessibilityRole="header" className="font-display text-display-lg text-ink">
+            <Text accessibilityLiveRegion="polite" accessibilityRole="header" className="font-display text-display-lg text-ink" textBreakStrategy="balanced">
               Saved
             </Text>
             <Text className="font-sans text-body text-ink-2">It&apos;s on Home now. Lately is writing its card.</Text>
@@ -528,7 +529,7 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
             </PopIn>
           )}
           <Reveal index={1} style={{ marginLeft: 12, flex: 1 }}>
-            <Text className="font-display text-display-lg text-ink">Saved</Text>
+            <Text className="font-display text-display-lg text-ink" textBreakStrategy="balanced">Saved</Text>
             <Text className="font-sans text-body text-ink-2">It&apos;s on Home now. Lately is writing its card.</Text>
           </Reveal>
         </View>
@@ -565,16 +566,14 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
             </Text>
           ) : null}
           {/* Bleeds to the sheet's edges so the last chip peeks out and says "scroll". */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            className="-mx-4 mt-3"
-            contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}
-          >
-            {QUICK.map((q) => (
-              <Chip key={q} label={q} active={note === q} haptic="selection" onPress={() => setNote(q)} />
-            ))}
-          </ScrollView>
+          <View className="-mx-4 mt-3">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+              {QUICK.map((q) => (
+                <Chip key={q} label={q} active={note === q} haptic="selection" onPress={() => setNote(q)} />
+              ))}
+            </ScrollView>
+            <EdgeFades color={colors.card} />
+          </View>
         </Reveal>
         <Reveal index={4}>
           {/* With the card ready, Open card is the main action; until then the note is. */}

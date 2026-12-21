@@ -25,10 +25,10 @@ export function ErrorState({
       <View className="items-center px-6 pt-16">
         <Icon name={icon} size={40} color={colors.ink3} />
         {/* A live region: Android does not speak role "alert", so the error is announced as it appears. */}
-        <Text accessibilityLiveRegion="polite" className="mt-4 text-center font-display text-display-md text-ink">
+        <Text accessibilityLiveRegion="polite" className="mt-4 text-center font-display text-display-md text-ink" textBreakStrategy="balanced">
           {title}
         </Text>
-        <Text className="mt-2 text-center font-sans text-body text-ink-2">{body}</Text>
+        <Text className="mt-2 text-center font-sans text-body text-ink-2" textBreakStrategy="balanced">{body}</Text>
         {onRetry ? (
           <Button title="Try again" variant="secondary" onPress={onRetry} loading={retrying} className="mt-6 w-full max-w-[320px]" />
         ) : null}

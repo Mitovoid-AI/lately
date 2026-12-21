@@ -41,6 +41,12 @@ const PRESSED: Record<Variant, keyof Palette> = {
 /** The label may grow with the system text size up to here; past it the button wraps rather than balloons. */
 const LABEL_MAX_SCALE = 1.5;
 
+/**
+ * A faint light line along the top edge of a filled marigold control, so it reads as a raised
+ * key rather than a flat swatch. The press tone covers it, as if the key went down.
+ */
+export const TOP_HIGHLIGHT = { boxShadow: "inset 0px 1px 0px rgba(255,255,255,0.25)" } as const;
+
 // Label ↔ spinner swap: a quick dissolve instead of a hard cut.
 const SWAP_IN = FadeIn.duration(150);
 
@@ -88,6 +94,7 @@ export function Button({
       dimmed={disabled && !loading}
       highlightColor={colors[PRESSED[variant]]}
       containerClassName={className}
+      style={variant === "primary" ? TOP_HIGHLIGHT : undefined}
       // min-h, not h: a label that wraps (big text, a long name) grows the button instead of being clipped.
       className={`${size === "lg" ? "min-h-14 py-4" : "min-h-12 py-3"} flex-row items-center justify-center rounded-ctl px-4 ${BOX[variant]}`}
     >

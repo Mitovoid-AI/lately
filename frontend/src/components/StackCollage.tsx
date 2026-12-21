@@ -3,6 +3,7 @@ import { View, type ViewStyle } from "react-native";
 
 import { useTheme } from "../theme/ThemeProvider";
 import { Icon } from "./Icon";
+import { MediaOutline } from "./Thumb";
 
 const GAP = 2;
 
@@ -56,8 +57,9 @@ export function StackCollage({ covers, radius = 12, size }: { covers: string[]; 
     );
   }
   return (
-    <View className="border border-hairline" style={frame}>
+    <View style={frame}>
       {body}
+      <MediaOutline radius={radius} />
     </View>
   );
 }

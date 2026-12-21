@@ -95,7 +95,8 @@ export function AddSavesSheet({
         onPress={() => toggle(item.id)}
         scaleTo={1}
         highlightColor={colors.raised}
-        className="-mx-2 min-h-16 flex-row items-center rounded-xl px-2 py-2"
+        // Concentric: the 16 corner is the thumbnail's 8 plus the 8 of padding around it.
+        className="-mx-2 min-h-16 flex-row items-center rounded-2xl px-2 py-2"
       >
         <View style={{ width: 44 }}>
           <Thumb uri={item.thumbnail_url} aspect={1} radius={8} />

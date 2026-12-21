@@ -21,6 +21,7 @@ import { useNow } from "../hooks/useNow";
 import { forgetDeviceData } from "../lib/deviceData";
 import { haptic } from "../lib/haptics";
 import { useTheme } from "../theme/ThemeProvider";
+import { TABULAR } from "../theme/typography";
 
 /** How often the screen asks whether the code has arrived, while it is shown. */
 export const LINK_POLL_MS = 3000;
@@ -202,12 +203,13 @@ export function InstagramScreen({ required = false }: { required?: boolean } = {
         <Text className="font-sans text-body text-ink-2">
           {`Send this code to @${handle} as a message. Open Instagram copies it for you: paste it in the chat and tap Send.`}
         </Text>
-        <View className="mt-4 flex-row items-center rounded-2xl border border-hairline bg-card p-4">
+        {/* Concentric: the 24 corner is the Copy button's 12 plus the 12 of padding around it. */}
+        <View className="mt-4 flex-row items-center rounded-3xl border border-hairline bg-card p-3 pl-4">
           <View className="flex-1">
-            <Text selectable accessibilityLabel={`Your code: ${code.split("").join(" ")}`} className="font-display text-display-md text-ink">
+            <Text selectable accessibilityLabel={`Your code: ${code.split("").join(" ")}`} className="font-display text-display-md text-ink" style={TABULAR}>
               {code}
             </Text>
-            <Text className="mt-1 font-sans text-meta text-ink-2">{expiresIn(expiresAt, now)}</Text>
+            <Text className="mt-1 font-sans text-meta text-ink-2" style={TABULAR}>{expiresIn(expiresAt, now)}</Text>
           </View>
           <Button title="Copy" variant="secondary" onPress={() => void copy(code)} className="ml-3" />
         </View>

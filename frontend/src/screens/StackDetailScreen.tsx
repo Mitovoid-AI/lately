@@ -29,6 +29,7 @@ import { haptic } from "../lib/haptics";
 import { goBack } from "../lib/navigation";
 import { DURATION } from "../theme/motion";
 import { useTheme } from "../theme/ThemeProvider";
+import { TABULAR } from "../theme/typography";
 import { savesCount } from "./StacksScreen";
 
 /** Under an auto stack's name (#58): what Lately does with it and how to stop it. */
@@ -212,7 +213,7 @@ export function StackDetailScreen() {
                 <Text accessibilityRole="header" className="font-display text-display-lg text-ink">
                   {data.name}
                 </Text>
-                <Text className="mt-1 font-sans text-meta text-ink-2">{savesCount(data.save_count)}</Text>
+                <Text className="mt-1 font-sans text-meta text-ink-2" style={TABULAR}>{savesCount(data.save_count)}</Text>
                 {data.kind === "auto" ? (
                   <Text className="mt-2 font-sans text-meta text-ink-2">{AUTO_NOTE}</Text>
                 ) : null}

@@ -13,7 +13,7 @@ export function FirstRun({ onPaste, onOpenInstagram = () => void openInstagram()
   return (
     <View className="w-full max-w-[420px] self-center px-4 pt-6">
       <Reveal index={0}>
-        <Text className="font-display-heavy text-display-lg text-ink">Every reel you save, findable in one search.</Text>
+        <Text className="font-display-heavy text-display-lg text-ink" textBreakStrategy="balanced">Every reel you save, findable in one search.</Text>
       </Reveal>
       <Reveal index={1} style={{ marginTop: 24 }}>
         <ExamplePair />

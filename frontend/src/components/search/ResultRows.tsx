@@ -132,7 +132,8 @@ export const CompactRow = memo(function CompactRow({
       onPress={() => onOpen(hit)}
       scaleTo={1}
       highlightColor={colors.raised}
-      className="-mx-2 min-h-[88px] flex-row rounded-xl px-2 py-3"
+      // Concentric: the 20 corner is the thumbnail's 12 plus the 8 of padding around it.
+      className="-mx-2 min-h-[88px] flex-row rounded-[20px] px-2 py-3"
     >
       <View style={{ width: 56 }}>
         <Thumb uri={uri} aspect={56 / 72} radius={12}>

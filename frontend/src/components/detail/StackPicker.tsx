@@ -134,7 +134,8 @@ export function StackPicker({
                   onPress={() => add(s)}
                   scaleTo={1}
                   highlightColor={colors.raised}
-                  className="-mx-2 min-h-14 flex-row items-center rounded-xl px-2 py-2"
+                  // Concentric: the 16 corner is the collage's 8 plus the 8 of padding around it.
+                  className="-mx-2 min-h-14 flex-row items-center rounded-2xl px-2 py-2"
                 >
                   <StackCollage covers={s.cover_urls} size={40} radius={8} />
                   <Text numberOfLines={2} className="ml-3 flex-1 font-sans-medium text-body text-ink">
@@ -155,7 +156,7 @@ export function StackPicker({
             onPress={() => setCreating(true)}
             scaleTo={1}
             highlightColor={colors.raised}
-            className="-mx-2 mt-1 min-h-14 flex-row items-center rounded-xl px-2 py-2"
+            className="-mx-2 mt-1 min-h-14 flex-row items-center rounded-2xl px-2 py-2"
           >
             <View className="h-10 w-10 items-center justify-center rounded-lg border border-dashed border-ink-3">
               <Icon name="add" size={20} color={colors.ink2} />

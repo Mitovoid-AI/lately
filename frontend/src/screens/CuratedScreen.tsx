@@ -19,6 +19,7 @@ import { relativeShort } from "../lib/dates";
 import { haptic } from "../lib/haptics";
 import { goBack } from "../lib/navigation";
 import { useTheme } from "../theme/ThemeProvider";
+import { EdgeFades } from "../components/EdgeFades";
 import { ErrorState } from "../components/ErrorState";
 
 /** Width of a card in a horizontal row: narrow enough that the next one peeks in. */
@@ -40,7 +41,8 @@ function ListRow({ save, now }: { save: Save; now: number }) {
         accessibilityRole="button"
         scaleTo={1}
         highlightColor={colors.raised}
-        className="-mx-2 flex-row items-center rounded-xl px-2 py-3"
+        // Concentric: the 20 corner is the thumbnail's 12 plus the 8 of padding around it.
+        className="-mx-2 flex-row items-center rounded-[20px] px-2 py-3"
       >
         <View style={{ width: 64 }}>
           <Link.AppleZoom>
@@ -62,6 +64,7 @@ function ListRow({ save, now }: { save: Save; now: number }) {
 }
 
 function Section({ section, now, index }: { section: CuratedSection; now: number; index: number }) {
+  const { colors } = useTheme();
   if (section.saves.length === 0) return null;
   return (
     <Reveal index={index} style={{ marginTop: SECTION_GAP }}>
@@ -70,21 +73,23 @@ function Section({ section, now, index }: { section: CuratedSection; now: number
       </Text>
       {section.subtitle ? <Text className="mt-0.5 px-4 font-sans text-meta text-ink-2">{section.subtitle}</Text> : null}
       {section.kind === "row" ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          decelerationRate="fast"
-          snapToInterval={ROW_CARD + 12}
-          snapToAlignment="start"
-          className="mt-3"
-          contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
-        >
-          {section.saves.map((s) => (
-            <View key={s.id} style={{ width: ROW_CARD }}>
-              <ReelCard save={s} now={now} href={`/reel/${s.id}`} />
-            </View>
-          ))}
-        </ScrollView>
+        <View className="mt-3">
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            snapToInterval={ROW_CARD + 12}
+            snapToAlignment="start"
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
+          >
+            {section.saves.map((s) => (
+              <View key={s.id} style={{ width: ROW_CARD }}>
+                <ReelCard save={s} now={now} href={`/reel/${s.id}`} />
+              </View>
+            ))}
+          </ScrollView>
+          <EdgeFades color={colors.canvas} />
+        </View>
       ) : (
         <View className="mt-1 px-4">
           {section.saves.map((s, i) => (
@@ -195,7 +200,7 @@ export function CuratedScreen() {
                   containerClassName="mt-3"
                 >
                   <Link.AppleZoom>
-                    <Thumb uri={hero.image_url} aspect={HERO_ASPECT} radius={HERO_RADIUS} className="border border-hairline" />
+                    <Thumb uri={hero.image_url} aspect={HERO_ASPECT} radius={HERO_RADIUS} outline />
                   </Link.AppleZoom>
                 </PressableScale>
               </ZoomLink>

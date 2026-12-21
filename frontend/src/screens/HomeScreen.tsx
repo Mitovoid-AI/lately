@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { Category, Save } from "../api/contract";
 import { Chip } from "../components/Chip";
+import { EdgeFades } from "../components/EdgeFades";
 import { ErrorState } from "../components/ErrorState";
 import { Header } from "../components/Header";
 import { BackForYou } from "../components/home/BackForYou";
@@ -28,6 +29,7 @@ import { deviceStore } from "../lib/storage";
 import { syncWaitingReminder } from "../lib/waitingReminder";
 import { CATEGORY_ORDER, categoryColor } from "../theme/categories";
 import { useTheme } from "../theme/ThemeProvider";
+import { TABULAR } from "../theme/typography";
 
 /** The search field and the banners stay a phone-sized column on a tablet. */
 const TOP_WIDTH = 560;
@@ -162,24 +164,26 @@ export function HomeScreen() {
       {empty ? null : (
         <>
           {showChips ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: GRID_SIDE, gap: 8 }}
-              className="mt-4"
-            >
-              <Chip label="All" active={view === "All"} haptic="selection" onPress={() => pick("All")} />
-              {categories.map((c) => (
-                <Chip
-                  key={c}
-                  label={c}
-                  dotColor={categoryColor(c, scheme)}
-                  active={view === c}
-                  haptic="selection"
-                  onPress={() => pick(c)}
-                />
-              ))}
-            </ScrollView>
+            <View className="mt-4">
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: GRID_SIDE, gap: 8 }}
+              >
+                <Chip label="All" active={view === "All"} haptic="selection" onPress={() => pick("All")} />
+                {categories.map((c) => (
+                  <Chip
+                    key={c}
+                    label={c}
+                    dotColor={categoryColor(c, scheme)}
+                    active={view === c}
+                    haptic="selection"
+                    onPress={() => pick(c)}
+                  />
+                ))}
+              </ScrollView>
+              <EdgeFades color={colors.canvas} width={GRID_SIDE} />
+            </View>
           ) : null}
           <View className={`mt-3 flex-row ${showingRetry ? "items-center" : "items-baseline"} justify-between px-4`}>
             <Text accessibilityRole="header" className="font-display text-display-sm text-ink">
@@ -195,7 +199,7 @@ export function HomeScreen() {
                 <Text className="font-sans-semibold text-body text-ink">Show all</Text>
               </PressableScale>
             ) : me && active === "All" ? (
-              <Text className="font-sans text-meta text-ink-2">{countOf(me.total_saves, "save")}</Text>
+              <Text className="font-sans text-meta text-ink-2" style={TABULAR}>{countOf(me.total_saves, "save")}</Text>
             ) : null}
           </View>
         </>

@@ -97,7 +97,7 @@ export function IdleState({
         </View>
       ) : (
         <Reveal index={0}>
-          <Text className="font-display text-display-md text-ink">Find a reel by what you remember</Text>
+          <Text className="font-display text-display-md text-ink" textBreakStrategy="balanced">Find a reel by what you remember</Text>
           <Text className="mt-2 font-sans text-body text-ink-2">
             A place, a dish, a topic, or a word from your own note.
           </Text>
@@ -122,7 +122,7 @@ export function NoResults({
     <View className="w-full max-w-[640px] self-center px-4 pt-10">
       <Reveal index={0}>
         {/* A live region: the screen reader says it when the results turn out to be none. */}
-        <Text accessibilityLiveRegion="polite" className="font-display text-display-md text-ink">
+        <Text accessibilityLiveRegion="polite" className="font-display text-display-md text-ink" textBreakStrategy="balanced">
           {`Nothing matched “${query}”`}
         </Text>
         <Text className="mt-2 font-sans text-body text-ink-2">Try fewer words, or a place, dish or topic.</Text>

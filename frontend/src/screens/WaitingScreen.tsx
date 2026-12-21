@@ -21,6 +21,7 @@ import { haptic } from "../lib/haptics";
 import { refreshSaveViews } from "../lib/queryClient";
 import { readyWhen } from "../lib/waiting";
 import { useTheme } from "../theme/ThemeProvider";
+import { TABULAR } from "../theme/typography";
 
 /** Under ["saves"], so everything that refreshes the saves (a save, a delete) refreshes this too. */
 export const WAITING_KEY = ["saves", "waiting"] as const;
@@ -88,7 +89,7 @@ export function WaitingScreen() {
     list = (
       <SkeletonGroup label="Loading waiting reels" style={{ marginTop: 16, gap: 8 }}>
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} style={{ height: 64, borderRadius: 16 }} />
+          <Skeleton key={i} style={{ height: 64, borderRadius: 20 }} />
         ))}
       </SkeletonGroup>
     );
@@ -114,7 +115,7 @@ export function WaitingScreen() {
         {saves.map((s) => {
           const title = cardTitle(s);
           return (
-            <View key={s.id} className="flex-row items-center rounded-2xl border border-hairline bg-card pr-1">
+            <View key={s.id} className="flex-row items-center rounded-[20px] border border-hairline bg-card pr-1">
               <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel={`${title}, waiting${s.starred ? ", starred" : ""}, saved ${relativeShort(s.created_at, now)}`}
@@ -122,9 +123,10 @@ export function WaitingScreen() {
                 scaleTo={0.98}
                 highlightColor={colors.raised}
                 containerClassName="flex-1"
-                className="min-h-16 flex-row items-center rounded-2xl py-2 pl-3 pr-2"
+                // Concentric: the 20 corner is the lock tile's 8 plus the 12 of padding around it.
+                className="min-h-16 flex-row items-center rounded-[20px] py-2 pl-3 pr-2"
               >
-                <View className="h-11 w-11 items-center justify-center rounded-xl bg-raised">
+                <View className="h-11 w-11 items-center justify-center rounded-lg bg-raised">
                   <Icon name="lock-outline" size={20} color={colors.ink2} />
                 </View>
                 <View className="ml-3 flex-1">
@@ -160,7 +162,7 @@ export function WaitingScreen() {
           : `Past this month's free saves, so they're not cards yet. They become cards ${readyWhen(me?.resets_on)}, starred ones first.`}
       </Text>
       {me && saves.length > 0 ? (
-        <Text className="mt-1 font-sans text-meta text-ink-2">{`${saves.length} of ${me.waiting_limit ?? 100} can wait`}</Text>
+        <Text className="mt-1 font-sans text-meta text-ink-2" style={TABULAR}>{`${saves.length} of ${me.waiting_limit ?? 100} can wait`}</Text>
       ) : null}
       {!paid && saves.length > 0 ? (
         <Button title="Make them all cards now with Pro" onPress={() => router.push("/pro")} className="mt-4" />

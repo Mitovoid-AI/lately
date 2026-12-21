@@ -15,13 +15,15 @@
  *   danger on danger-soft 5.2, on danger-pressed 4.6
  *   control (input, checkbox and secondary-button outlines; 3:1 needed) 3.5 / 3.5 / 3.1
  *   white text on the scrim, over a pure-white photo 4.8
- * Hairline (1.3:1) only separates; nothing relies on it to be found.
+ * Hairline (1.3:1) only separates; nothing relies on it to be found. It is a translucent warm
+ * brown, not a grey: on the canvas it lands exactly on the old #E2DED6, and on a tinted surface
+ * or a photo it takes on what is underneath instead of sitting on top like a sticker.
  */
 const light = {
   canvas: "#FFFFFF",
   card: "#FFFFFF",
   raised: "#F4F2EE",
-  hairline: "#E2DED6",
+  hairline: "rgba(84,61,14,0.17)",
   /** Outline of an input, checkbox or secondary button: the boundary of a control (3:1). */
   control: "#8E8880",
   ink: "#15130F",
@@ -73,7 +75,8 @@ const dark = {
   canvas: "#15120F",
   card: "#1E1A16",
   raised: "#29241E",
-  hairline: "#3A332B",
+  /** Translucent cream: #3A332B over the canvas, and it takes on any surface or photo under it. */
+  hairline: "rgba(252,224,190,0.16)",
   control: "#7A7064",
   ink: "#F2ECE3",
   ink2: "#B0A597",
@@ -104,25 +107,27 @@ const palettes = { light, dark };
 
 /**
  * Elevation, as CSS box-shadow strings (React Native's boxShadow renders on iOS, Android and
- * web alike; the old shadow* props were iOS-only and invisible on Android). On white they are
- * light and neutral; dark surfaces get deeper ones, since a 6% shadow disappears on espresso.
+ * web alike; the old shadow* props were iOS-only and invisible on Android). Each is three faint
+ * layers, a tight contact shadow, a mid one and a wide soft one, the way real light falls,
+ * instead of one big blur. On white they are light and neutral; dark surfaces get deeper
+ * ones, since a 6% shadow disappears on espresso.
  */
 const shadowSets = {
   light: {
     /** Resting cards and controls. */
-    card: "0px 1px 2px rgba(21,19,15,0.06)",
+    card: "0px 1px 1px rgba(21,19,15,0.04), 0px 2px 4px rgba(21,19,15,0.04), 0px 4px 10px rgba(21,19,15,0.03)",
     /** Things that sit above content: chips on media, slider thumbs. */
-    raised: "0px 2px 6px rgba(21,19,15,0.1)",
+    raised: "0px 1px 2px rgba(21,19,15,0.06), 0px 3px 6px rgba(21,19,15,0.06), 0px 8px 16px rgba(21,19,15,0.05)",
     /** Hero media and floating surfaces. */
-    overlay: "0px 10px 24px rgba(21,19,15,0.14)",
+    overlay: "0px 2px 4px rgba(21,19,15,0.05), 0px 8px 16px rgba(21,19,15,0.07), 0px 20px 40px rgba(21,19,15,0.09)",
     /** A floating action button: a plain lift (the marigold glow is gone). */
-    accent: "0px 4px 12px rgba(21,19,15,0.16)",
+    accent: "0px 1px 2px rgba(21,19,15,0.08), 0px 4px 8px rgba(21,19,15,0.08), 0px 12px 24px rgba(21,19,15,0.08)",
   },
   dark: {
-    card: "0px 1px 3px rgba(0,0,0,0.4)",
-    raised: "0px 2px 6px rgba(0,0,0,0.45)",
-    overlay: "0px 10px 24px rgba(0,0,0,0.55)",
-    accent: "0px 6px 16px rgba(0,0,0,0.5)",
+    card: "0px 1px 1px rgba(0,0,0,0.25), 0px 2px 4px rgba(0,0,0,0.2), 0px 4px 10px rgba(0,0,0,0.15)",
+    raised: "0px 1px 2px rgba(0,0,0,0.3), 0px 3px 6px rgba(0,0,0,0.25), 0px 8px 16px rgba(0,0,0,0.2)",
+    overlay: "0px 2px 4px rgba(0,0,0,0.3), 0px 8px 16px rgba(0,0,0,0.3), 0px 20px 40px rgba(0,0,0,0.35)",
+    accent: "0px 1px 2px rgba(0,0,0,0.3), 0px 4px 8px rgba(0,0,0,0.3), 0px 12px 24px rgba(0,0,0,0.3)",
   },
 };
 

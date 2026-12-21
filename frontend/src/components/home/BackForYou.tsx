@@ -3,7 +3,9 @@ import { Platform, ScrollView, StyleSheet, Text, View, type ViewStyle } from "re
 
 import type { CuratedFeed } from "../../api/contract";
 import { useApi } from "../../api/index";
+import { useTheme } from "../../theme/ThemeProvider";
 import { scrims } from "../../theme/tokens";
+import { EdgeFades } from "../EdgeFades";
 import { PressableScale } from "../motion/PressableScale";
 import { Reveal } from "../motion/Reveal";
 import { Skeleton, SkeletonGroup } from "../Skeleton";
@@ -151,6 +153,7 @@ export function BackForYou({
   tileWidth?: number;
 }) {
   const api = useApi();
+  const { colors } = useTheme();
   // The same key as the Curated screen, so the two share one request.
   const feed = useQuery({ queryKey: ["curated"], queryFn: () => api.getCurated() });
   // By design a failed feed is not an error here: Home is complete without this row, and the
@@ -169,19 +172,21 @@ export function BackForYou({
           <Text className="font-sans-semibold text-body text-ink">See all</Text>
         </PressableScale>
       </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        decelerationRate="fast"
-        snapToInterval={tileWidth + GAP}
-        snapToAlignment="start"
-        className="mt-1"
-        contentContainerStyle={styles.row}
-      >
-        {tiles.map((m) => (
-          <Tile key={m.key} memory={m} width={tileWidth} onOpen={onOpen} />
-        ))}
-      </ScrollView>
+      <View className="mt-1">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          decelerationRate="fast"
+          snapToInterval={tileWidth + GAP}
+          snapToAlignment="start"
+          contentContainerStyle={styles.row}
+        >
+          {tiles.map((m) => (
+            <Tile key={m.key} memory={m} width={tileWidth} onOpen={onOpen} />
+          ))}
+        </ScrollView>
+        <EdgeFades color={colors.canvas} />
+      </View>
     </Reveal>
   );
 }
