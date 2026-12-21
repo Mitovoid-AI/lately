@@ -9,6 +9,7 @@ import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
 import { IconButton } from "../components/motion/IconButton";
+import { Collapse, useLeaving } from "../components/motion/Collapse";
 import { PressableScale } from "../components/motion/PressableScale";
 import { SwipeRow } from "../components/motion/SwipeRow";
 import { cardTitle } from "../components/ReelCard";
@@ -19,6 +20,7 @@ import { useNow } from "../hooks/useNow";
 import { useMe } from "../hooks/useSaves";
 import { relativeShort } from "../lib/dates";
 import { haptic } from "../lib/haptics";
+import { removeSaveFromCaches } from "../lib/optimisticDelete";
 import { refreshSaveViews } from "../lib/queryClient";
 import { readyWhen } from "../lib/waiting";
 import { useTheme } from "../theme/ThemeProvider";
@@ -46,7 +48,7 @@ export function WaitingScreen() {
   const me = useMe().data;
   const waiting = useQuery({ queryKey: WAITING_KEY, queryFn: () => api.listWaiting() });
   const [removing, setRemoving] = useState<Save | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { leaving, leave, gone } = useLeaving();
   const saves = waiting.data ?? [];
   const paid = !!me && me.plan !== "free";
 
@@ -67,21 +69,24 @@ export function WaitingScreen() {
     }
   }
 
+  // Optimistic (UX-11): the row folds away the moment the delete is confirmed while the
+  // request runs; if it fails the row comes back and a toast says so.
   async function remove() {
-    if (!removing || busy) return;
-    setBusy(true);
+    if (!removing) return;
+    const save = removing;
+    setRemoving(null);
+    haptic.medium();
+    const request = api.deleteSave(save.id);
+    await leave(save.id);
+    const restore = removeSaveFromCaches(queryClient, save.id);
     try {
-      await api.deleteSave(removing.id);
-      haptic.medium();
-      queryClient.setQueryData<Save[]>(WAITING_KEY, (old) => old?.filter((s) => s.id !== removing.id));
+      await request;
       void refreshSaveViews(queryClient);
-      setRemoving(null);
       toast.show("Deleted");
     } catch {
+      restore();
       haptic.error();
       toast.show("Couldn't delete. Try again.");
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -116,53 +121,54 @@ export function WaitingScreen() {
         {saves.map((s) => {
           const title = cardTitle(s);
           return (
-            <SwipeRow
-              key={s.id}
-              testID={`swipe-${s.id}`}
-              radius={20}
-              actions={[
-                {
-                  key: "star",
-                  label: s.starred ? "Unstar" : "Star",
-                  icon: s.starred ? "star-border" : "star",
-                  color: colors.accentText,
-                  background: colors.warm,
-                  onPress: () => star(s),
-                },
-                { key: "delete", label: "Delete", icon: "delete-outline", color: colors.danger, background: colors.dangerSoft, onPress: () => setRemoving(s) },
-              ]}
-            >
-              <View className="flex-row items-center rounded-[20px] border border-hairline bg-card pr-1">
-                <PressableScale
-                  accessibilityRole="button"
-                  accessibilityLabel={`${title}, waiting${s.starred ? ", starred" : ""}, saved ${relativeShort(s.created_at, now)}`}
-                  onPress={() => router.push(`/reel/${s.id}`)}
-                  scaleTo={0.98}
-                  highlightColor={colors.raised}
-                  containerClassName="flex-1"
-                  // Concentric: the 20 corner is the lock tile's 8 plus the 12 of padding around it.
-                  className="min-h-16 flex-row items-center rounded-[20px] py-2 pl-3 pr-2"
-                >
-                  <View className="h-11 w-11 items-center justify-center rounded-lg bg-raised">
-                    <Icon name="lock-outline" size={20} color={colors.ink2} />
-                  </View>
-                  <View className="ml-3 flex-1">
-                    <Text numberOfLines={2} className="font-sans-medium text-body text-ink">
-                      {title}
-                    </Text>
-                    <Text className="font-sans text-meta text-ink-2">{relativeShort(s.created_at, now)}</Text>
-                  </View>
-                </PressableScale>
-                <IconButton
-                  icon={s.starred ? "star" : "star-border"}
-                  size={22}
-                  color={s.starred ? colors.accentText : colors.ink2}
-                  label={s.starred ? `Unstar ${title}` : `Star ${title}: make it a card first`}
-                  onPress={() => star(s)}
-                />
-                <IconButton icon="delete-outline" size={22} color={colors.ink2} label={`Delete ${title}`} onPress={() => setRemoving(s)} />
-              </View>
-            </SwipeRow>
+            <Collapse key={s.id} leaving={leaving.has(s.id)} onGone={() => gone(s.id)}>
+              <SwipeRow
+                testID={`swipe-${s.id}`}
+                radius={20}
+                actions={[
+                  {
+                    key: "star",
+                    label: s.starred ? "Unstar" : "Star",
+                    icon: s.starred ? "star-border" : "star",
+                    color: colors.accentText,
+                    background: colors.warm,
+                    onPress: () => star(s),
+                  },
+                  { key: "delete", label: "Delete", icon: "delete-outline", color: colors.danger, background: colors.dangerSoft, onPress: () => setRemoving(s) },
+                ]}
+              >
+                <View className="flex-row items-center rounded-[20px] border border-hairline bg-card pr-1">
+                  <PressableScale
+                    accessibilityRole="button"
+                    accessibilityLabel={`${title}, waiting${s.starred ? ", starred" : ""}, saved ${relativeShort(s.created_at, now)}`}
+                    onPress={() => router.push(`/reel/${s.id}`)}
+                    scaleTo={0.98}
+                    highlightColor={colors.raised}
+                    containerClassName="flex-1"
+                    // Concentric: the 20 corner is the lock tile's 8 plus the 12 of padding around it.
+                    className="min-h-16 flex-row items-center rounded-[20px] py-2 pl-3 pr-2"
+                  >
+                    <View className="h-11 w-11 items-center justify-center rounded-lg bg-raised">
+                      <Icon name="lock-outline" size={20} color={colors.ink2} />
+                    </View>
+                    <View className="ml-3 flex-1">
+                      <Text numberOfLines={2} className="font-sans-medium text-body text-ink">
+                        {title}
+                      </Text>
+                      <Text className="font-sans text-meta text-ink-2">{relativeShort(s.created_at, now)}</Text>
+                    </View>
+                  </PressableScale>
+                  <IconButton
+                    icon={s.starred ? "star" : "star-border"}
+                    size={22}
+                    color={s.starred ? colors.accentText : colors.ink2}
+                    label={s.starred ? `Unstar ${title}` : `Star ${title}: make it a card first`}
+                    onPress={() => star(s)}
+                  />
+                  <IconButton icon="delete-outline" size={22} color={colors.ink2} label={`Delete ${title}`} onPress={() => setRemoving(s)} />
+                </View>
+              </SwipeRow>
+            </Collapse>
           );
         })}
       </View>
@@ -191,7 +197,6 @@ export function WaitingScreen() {
         title="Delete this waiting reel?"
         message="It won't become a card. The reel stays on Instagram."
         confirmLabel="Delete"
-        busy={busy}
         onConfirm={remove}
         onCancel={() => setRemoving(null)}
       />

@@ -297,6 +297,25 @@ test("a failed note edit says so", async () => {
   expect(screen.getByDisplayValue("for a date")).toBeTruthy();
 });
 
+test("delete is optimistic: the card leaves the lists at once and comes back if the delete fails", async () => {
+  const api = demoApi();
+  let fail!: (e: Error) => void;
+  jest.spyOn(api, "deleteSave").mockImplementation(() => new Promise((_, reject) => (fail = reject)));
+  const { client } = await open("s-momo", api);
+  await screen.findByText(MOMO.title!);
+  const home = { pages: [[{ id: "s-momo" }, { id: "s-other" }]], pageParams: [undefined] };
+  client.setQueryData(["saves", "all"], home);
+  await fireEvent.press(screen.getByLabelText("More"));
+  await fireEvent.press(screen.getByText("Delete"));
+  await fireEvent.press(screen.getByRole("button", { name: "Delete" }));
+  // Gone from Home and the page closes before the server has answered.
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  expect(client.getQueryData(["saves", "all"])).toEqual({ pages: [[{ id: "s-other" }]], pageParams: [undefined] });
+  await act(async () => fail(new Error("offline")));
+  expect(client.getQueryData(["saves", "all"])).toEqual(home);
+  expect(await screen.findByText("Couldn't delete. Try again.")).toBeTruthy();
+});
+
 test("deleting refreshes curated and stack views too", async () => {
   const { client } = await open("s-momo");
   await screen.findByText(MOMO.title!);

@@ -106,6 +106,20 @@ test("swiping a row left shows star and delete behind it; the buttons stay", asy
   expect(screen.getByLabelText(/^Delete /)).toBeTruthy();
 });
 
+test("a failed delete puts the reel back and says so", async () => {
+  const { api } = await withWaiting();
+  let fail!: (e: Error) => void;
+  jest.spyOn(api, "deleteSave").mockImplementation(() => new Promise((_, reject) => (fail = reject)));
+  await renderWithProviders(<WaitingScreen />, { api });
+  await fireEvent.press(await screen.findByLabelText(/^Delete /));
+  await fireEvent.press(screen.getByRole("button", { name: "Delete" }));
+  // Optimistic: the row is gone before the server answers.
+  expect(await screen.findByText(/Nothing is waiting\./)).toBeTruthy();
+  await act(async () => fail(new Error("offline")));
+  expect(await screen.findByLabelText(/, waiting, saved/)).toBeTruthy();
+  expect(screen.getByText("Couldn't delete. Try again.")).toBeTruthy();
+});
+
 test("with nothing waiting it says what the list is for", async () => {
   await renderWithProviders(<WaitingScreen />);
   expect(await screen.findByText(/Nothing is waiting\./)).toBeTruthy();

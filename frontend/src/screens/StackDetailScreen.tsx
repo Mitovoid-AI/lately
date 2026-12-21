@@ -14,6 +14,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ErrorState } from "../components/ErrorState";
 import { HEADER_HEIGHT, ScrollHairline } from "../components/Header";
 import { Icon } from "../components/Icon";
+import { Collapse, useLeaving } from "../components/motion/Collapse";
 import { IconButton } from "../components/motion/IconButton";
 import { PressableScale } from "../components/motion/PressableScale";
 import { Reveal, useEntranceWindow } from "../components/motion/Reveal";
@@ -66,9 +67,15 @@ export function StackDetailScreen() {
   const onScroll = useAnimatedScrollHandler({ onScroll: (e) => scrollY.set(e.contentOffset.y) });
   const entrance = useEntranceWindow(id, !stack.isLoading);
 
+  // Tiles being removed from the stack, shrinking away before the grid closes up.
+  const { leaving, leave, gone: folded } = useLeaving();
   const remove = useCallback(
     async (save: Save) => {
-      // The card leaves at once; a failure brings it back.
+      // The card shrinks away at once (the request runs meanwhile), then the grid closes up;
+      // a failure brings it back.
+      haptic.light();
+      const request = api.removeFromStack(id, save.id);
+      await leave(save.id);
       const key = ["stack", id];
       const before = queryClient.getQueryData<StackDetail>(key);
       queryClient.setQueryData<StackDetail>(key, (old) =>
@@ -76,9 +83,8 @@ export function StackDetailScreen() {
           ? { ...old, saves: old.saves.filter((s) => s.id !== save.id), save_count: Math.max(0, old.save_count - 1) }
           : old,
       );
-      haptic.light();
       try {
-        await api.removeFromStack(id, save.id);
+        await request;
         queryClient.invalidateQueries({ queryKey: ["stacks"] });
       } catch {
         queryClient.setQueryData(key, before);
@@ -86,7 +92,7 @@ export function StackDetailScreen() {
         toast.show("Couldn't remove it. Try again.");
       }
     },
-    [api, id, queryClient, toast],
+    [api, id, queryClient, toast, leave],
   );
 
   async function keepStack() {
@@ -127,23 +133,25 @@ export function StackDetailScreen() {
   const renderItem = useCallback(
     ({ item, index }: { item: Save; index: number }) => (
       <Reveal index={index} enabled={entrance} style={{ width: itemWidth }}>
-        <ReelCard save={item} now={now} href={`/reel/${item.id}`} />
-        {editing ? (
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel={`Remove ${cardTitle(item)} from this stack`}
-            onPress={() => remove(item)}
-            scaleTo={0.9}
-            // Top-left: the card's category badge sits top-right.
-            containerStyle={{ position: "absolute", top: 8, left: 8 }}
-            className="h-9 w-9 items-center justify-center rounded-full border border-hairline bg-card"
-          >
-            <Icon name="remove-circle-outline" size={20} color={colors.danger} />
-          </PressableScale>
-        ) : null}
+        <Collapse mode="shrink" leaving={leaving.has(item.id)} onGone={() => folded(item.id)}>
+          <ReelCard save={item} now={now} href={`/reel/${item.id}`} />
+          {editing ? (
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${cardTitle(item)} from this stack`}
+              onPress={() => remove(item)}
+              scaleTo={0.9}
+              // Top-left: the card's category badge sits top-right.
+              containerStyle={{ position: "absolute", top: 8, left: 8 }}
+              className="h-9 w-9 items-center justify-center rounded-full border border-hairline bg-card"
+            >
+              <Icon name="remove-circle-outline" size={20} color={colors.danger} />
+            </PressableScale>
+          ) : null}
+        </Collapse>
       </Reveal>
     ),
-    [entrance, itemWidth, now, editing, remove, colors],
+    [entrance, itemWidth, now, editing, remove, colors, leaving, folded],
   );
 
   const gone = stack.error instanceof ApiError && stack.error.code === "NOT_FOUND";
@@ -233,6 +241,7 @@ export function StackDetailScreen() {
             </Reveal>
           }
           renderItem={renderItem}
+          extraData={leaving}
           refreshControl={
             <RefreshControl
               refreshing={stack.isRefetching}

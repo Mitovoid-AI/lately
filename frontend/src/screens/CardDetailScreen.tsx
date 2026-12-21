@@ -31,6 +31,7 @@ import { PlaceCard } from "../components/detail/PlaceCard";
 import { StackPicker } from "../components/detail/StackPicker";
 import { HEADER_HEIGHT, ScrollHairline } from "../components/Header";
 import { Icon } from "../components/Icon";
+import { Collapse, useLeaving } from "../components/motion/Collapse";
 import { IconButton } from "../components/motion/IconButton";
 import { PressableScale } from "../components/motion/PressableScale";
 import { Reveal } from "../components/motion/Reveal";
@@ -55,6 +56,7 @@ import { shareOrCopy } from "../lib/share";
 import { DURATION, EASE_IN_OUT, EASE_OUT } from "../theme/motion";
 import { useTheme } from "../theme/ThemeProvider";
 import { goBack } from "../lib/navigation";
+import { removeSaveFromCaches } from "../lib/optimisticDelete";
 import { refreshSaveViews } from "../lib/queryClient";
 
 // Expanding the caption: the text dissolves in.
@@ -288,7 +290,7 @@ export function CardDetailScreen() {
   const [editingCard, setEditingCard] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const fold = useLeaving();
   const [captionOpen, setCaptionOpen] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [capped, setCapped] = useState(() => isRetryCapped(id));
@@ -407,21 +409,25 @@ export function CardDetailScreen() {
     }
   }
 
+  // Optimistic (UX-11): the card shrinks away as soon as the delete is confirmed, leaves every
+  // list and the page closes, while the request runs. If it fails, the card is back in the lists
+  // and a toast says so.
   async function remove() {
-    setDeleting(true);
+    setConfirmOpen(false);
+    haptic.medium();
+    const request = api.deleteSave(id);
+    await fold.leave(id);
+    const restore = removeSaveFromCaches(queryClient, id);
+    back();
     try {
-      await api.deleteSave(id);
-      haptic.medium();
+      await request;
       queryClient.removeQueries({ queryKey: ["save", id], exact: true });
-      refreshSaveViews(queryClient);
-      setConfirmOpen(false);
+      void refreshSaveViews(queryClient);
       toast.show("Deleted");
-      back();
     } catch {
+      restore();
       haptic.error();
       toast.show("Couldn't delete. Try again.");
-    } finally {
-      setDeleting(false);
     }
   }
 
@@ -699,7 +705,9 @@ export function CardDetailScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 24 }}
       >
-        {body}
+        <Collapse mode="shrink" leaving={fold.leaving.has(id)} onGone={() => fold.gone(id)}>
+          {body}
+        </Collapse>
       </Animated.ScrollView>
 
       {card && primary && !noteEditing ? (
@@ -773,7 +781,6 @@ export function CardDetailScreen() {
         title="Delete this save?"
         message="Its card and note leave your saves and stacks. The reel stays on Instagram."
         confirmLabel="Delete"
-        busy={deleting}
         onConfirm={remove}
         onCancel={() => setConfirmOpen(false)}
       />

@@ -9,6 +9,7 @@ import { useApi } from "../api/index";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { StackPicker } from "../components/detail/StackPicker";
 import { Icon } from "../components/Icon";
+import { Collapse, useLeaving } from "../components/motion/Collapse";
 import { PressableScale } from "../components/motion/PressableScale";
 import { Sheet } from "../components/Sheet";
 import { useToast } from "../components/Toast";
@@ -16,6 +17,7 @@ import { WatchItem, type WatchActions } from "../components/watch/WatchItem";
 import { useCategoryCounts, useSaves } from "../hooks/useSaves";
 import { haptic } from "../lib/haptics";
 import { displayLink } from "../lib/instagram";
+import { removeSaveFromCaches } from "../lib/optimisticDelete";
 import { refreshSaveViews } from "../lib/queryClient";
 import { shareOrCopy } from "../lib/share";
 import { deviceStore, type KeyValueStore } from "../lib/storage";
@@ -79,7 +81,7 @@ export function WatchScreen({ store = deviceStore }: { store?: KeyValueStore }) 
   const [picking, setPicking] = useState(false);
   const [stackFor, setStackFor] = useState<Save | null>(null);
   const [deleting, setDeleting] = useState<Save | null>(null);
-  const [busy, setBusy] = useState(false);
+  const fold = useLeaving();
   const listRef = useRef<FlatList<Save>>(null);
   const categories = useCategoryCounts().data ?? [];
   const stacks = useQuery({ queryKey: ["stacks"], queryFn: () => api.listStacks(), enabled: picking });
@@ -132,20 +134,24 @@ export function WatchScreen({ store = deviceStore }: { store?: KeyValueStore }) 
     [router, toast],
   );
 
+  // Optimistic (UX-11): the page shrinks away as soon as the delete is confirmed and the next
+  // one takes its place; if the request fails the save comes back and a toast says so.
   async function remove() {
-    if (!deleting || busy) return;
-    setBusy(true);
+    if (!deleting) return;
+    const save = deleting;
+    setDeleting(null);
+    haptic.medium();
+    const request = api.deleteSave(save.id);
+    await fold.leave(save.id);
+    const restore = removeSaveFromCaches(queryClient, save.id);
     try {
-      await api.deleteSave(deleting.id);
-      haptic.medium();
-      setDeleting(null);
+      await request;
       void refreshSaveViews(queryClient);
       toast.show("Deleted");
     } catch {
+      restore();
       haptic.error();
       toast.show("Couldn't delete. Try again.");
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -197,9 +203,11 @@ export function WatchScreen({ store = deviceStore }: { store?: KeyValueStore }) 
           onMomentumScrollEnd={onSettle}
           onEndReached={more}
           onEndReachedThreshold={2}
-          extraData={`${active}:${focused}:${appActive}`}
+          extraData={`${active}:${focused}:${appActive}:${[...fold.leaving].join()}`}
           renderItem={({ item, index }) => (
-            <WatchItem save={item} height={height} live={focused && appActive && index === active} near={Math.abs(index - active) <= 1} actions={actions} />
+            <Collapse mode="shrink" leaving={fold.leaving.has(item.id)} onGone={() => fold.gone(item.id)}>
+              <WatchItem save={item} height={height} live={focused && appActive && index === active} near={Math.abs(index - active) <= 1} actions={actions} />
+            </Collapse>
           )}
         />
       ) : (
@@ -253,7 +261,6 @@ export function WatchScreen({ store = deviceStore }: { store?: KeyValueStore }) 
         title="Delete this save?"
         message="Its card and note leave your saves and stacks. The reel stays on Instagram."
         confirmLabel="Delete"
-        busy={busy}
         onConfirm={remove}
         onCancel={() => setDeleting(null)}
       />
