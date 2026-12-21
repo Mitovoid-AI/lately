@@ -82,6 +82,10 @@ function Radio({ checked }: { checked: boolean }) {
   );
 }
 
+/**
+ * One plan. The yearly one is the one that looks different (UX-15): a warm marigold-tinted fill
+ * and a "Best value" tab on its top edge, so it is noticed first without hiding the monthly one.
+ */
 function PlanCard({ plan, checked, savePercent, onPress }: { plan: PlanOffer; checked: boolean; savePercent: number | null; onPress: () => void }) {
   const yearly = plan.id === "yearly";
   return (
@@ -91,14 +95,15 @@ function PlanCard({ plan, checked, savePercent, onPress }: { plan: PlanOffer; ch
       onPress={onPress}
       haptic="selection"
       scaleTo={0.98}
-      className={`flex-row items-center rounded-2xl border-[1.5px] bg-card p-4 ${checked ? "border-accent-text" : "border-control"}`}
+      containerClassName={yearly ? "mt-2.5" : undefined}
+      className={`flex-row items-center rounded-2xl border-[1.5px] p-4 ${yearly ? "bg-warm" : "bg-card"} ${checked ? "border-accent-text" : "border-control"}`}
     >
       <Radio checked={checked} />
       <View className="ml-3 flex-1">
         <View className="flex-row flex-wrap items-center">
           <Text className="font-sans-semibold text-body text-ink">{planName(plan)}</Text>
           {yearly && savePercent ? (
-            <View className="ml-2 rounded-full bg-warm px-2 py-0.5">
+            <View className="ml-2 rounded-full bg-card px-2 py-0.5">
               <Text className="font-sans-semibold text-caption text-accent-text">{`Save ${savePercent}%`}</Text>
             </View>
           ) : null}
@@ -110,6 +115,11 @@ function PlanCard({ plan, checked, savePercent, onPress }: { plan: PlanOffer; ch
           <Text className={`mt-0.5 font-sans-medium text-meta ${checked ? "text-accent-text" : "text-ink-2"}`}>{trialLabel(plan.trialDays)}</Text>
         ) : null}
       </View>
+      {yearly ? (
+        <View className="absolute -top-2.5 right-4 rounded-full bg-accent px-2.5 py-0.5">
+          <Text className="font-sans-semibold text-caption text-on-accent">Best value</Text>
+        </View>
+      ) : null}
     </PressableScale>
   );
 }
