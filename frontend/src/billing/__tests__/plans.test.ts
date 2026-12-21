@@ -3,6 +3,7 @@ import {
   disclosure,
   FALLBACK_PLANS,
   formatMoney,
+  perDay,
   planName,
   priceLine,
   priceSummary,
@@ -68,4 +69,16 @@ test("small helpers", () => {
   expect(trialLabel(7)).toBe("7 days free");
   expect(formatMoney(2.5, "USD")).toBe("$2.50");
   expect(formatMoney(2.5, "not-a-currency")).toBe("2.50 not-a-currency");
+});
+
+test("perDay spreads a yearly price over 365 days, rounded up, in the store's currency", () => {
+  expect(perDay(yearly)).toBe("$0.11");
+  // Exactly a cent a day stays a cent; a hair over rounds up, never down.
+  expect(perDay({ ...yearly, amount: 3.65 })).toBe("$0.01");
+  expect(perDay({ ...yearly, amount: 3.66 })).toBe("$0.02");
+  // Yen has no minor unit: whole yen, rounded up.
+  expect(perDay({ ...yearly, amount: 5000, currency: "JPY" })).toBe("¥14");
+  expect(perDay({ ...yearly, amount: 1499, currency: "INR" })).toBe("₹4.11");
+  expect(perDay(monthly)).toBeNull();
+  expect(perDay({ ...yearly, amount: 0 })).toBeNull();
 });

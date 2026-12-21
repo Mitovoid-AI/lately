@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { PlanSync } from "../api/contract";
 import { useBilling } from "../billing/BillingProvider";
 import { openManageSubscription } from "../billing/manage";
-import { ctaLabel, disclosure, MONTHLY_SAVES, planName, PRO_CONFIRMING, priceLine, priceSummary, savingsPercent, trialLabel } from "../billing/plans";
+import { ctaLabel, disclosure, MONTHLY_SAVES, perDay, planName, PRO_CONFIRMING, priceLine, priceSummary, savingsPercent, trialLabel } from "../billing/plans";
 import { BillingError, ENTITLEMENT_PENDING, UNAVAILABLE_MESSAGE, type PlanId, type PlanOffer } from "../billing/types";
 import { Button, MORPH_SUCCESS_MS } from "../components/Button";
 import { HEADER_HEIGHT } from "../components/Header";
@@ -17,9 +17,10 @@ import { IconButton } from "../components/motion/IconButton";
 import { useShake } from "../components/motion/feedback";
 import { PressableScale } from "../components/motion/PressableScale";
 import { PopIn, Reveal } from "../components/motion/Reveal";
+import { ScrambleText } from "../components/motion/ScrambleText";
 import { Skeleton, SkeletonGroup } from "../components/Skeleton";
 import { useMe } from "../hooks/useSaves";
-import { groupDigits } from "../lib/counts";
+import { countOf, groupDigits } from "../lib/counts";
 import { haptic } from "../lib/haptics";
 import { goBack } from "../lib/navigation";
 import { useTheme } from "../theme/ThemeProvider";
@@ -27,6 +28,35 @@ import { useTheme } from "../theme/ThemeProvider";
 const MAX_WIDTH = 560;
 /** Bricolage at hero size: the paywall's one loud line. */
 const HERO = { fontSize: 30, lineHeight: 34, letterSpacing: -0.8 } as const;
+
+/** The one loud line sells what Pro gets you, not a number (PAY-2). The numbers are in the line under it. */
+export const PAYWALL_HEADLINE = "Keep every reel you mean to try";
+
+/**
+ * The doubts people have before paying, answered plainly (PAY-8). No reminder is promised before
+ * a trial ends: the app can't send one yet (#49). The trial answer only shows when there is a trial.
+ */
+export function paywallFaq(freeLimit: number, trialDays: number | null): { q: string; a: string }[] {
+  const pro = groupDigits(MONTHLY_SAVES.pro);
+  const faq = [
+    {
+      q: "Is Pro worth it?",
+      a: `If you save more than ${freeLimit} reels a month, yes. Free stops at ${freeLimit}; Pro keeps going to ${pro}. If you save fewer, Free is all you need.`,
+    },
+    {
+      q: "Can I get a refund?",
+      a: "Google Play takes the payment, so refunds go through Google Play. Ask for one from your Google Play order history.",
+    },
+    {
+      q: "How do I cancel?",
+      a: "In the Play Store, tap your profile picture, then Payments & subscriptions > Subscriptions. Pick Lately and tap Cancel subscription.",
+    },
+  ];
+  if (trialDays) {
+    faq.push({ q: "What if I cancel during the free trial?", a: `You pay nothing. Cancel before the ${countOf(trialDays, "day")} ${trialDays === 1 ? "is" : "are"} up and you won't be charged.` });
+  }
+  return faq;
+}
 
 const PENDING_TEXT = "Your payment is pending. Pro turns on when Google Play confirms it.";
 const GENERIC_ERROR = "Something went wrong. Try again.";
@@ -359,6 +389,7 @@ export function PaywallScreen() {
 
   const checking = meQuery.isPending;
   const loading = checking || plansQuery.isPending;
+  const showCta = !pending && !unavailable && !loading && !plansQuery.isError;
 
   return (
     <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
@@ -367,9 +398,14 @@ export function PaywallScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false}>
         <View className="w-full self-center px-4" style={{ maxWidth: MAX_WIDTH }}>
           <Reveal index={0}>
-            <Text accessibilityRole="header" className="mt-2 font-display-heavy text-ink" style={HERO} textBreakStrategy="balanced">
-              {`Save ${groupDigits(MONTHLY_SAVES.pro)} reels a month`}
-            </Text>
+            <ScrambleText
+              text={PAYWALL_HEADLINE}
+              accessibilityRole="header"
+              containerClassName="mt-2"
+              className="font-display-heavy text-ink"
+              style={HERO}
+              textBreakStrategy="balanced"
+            />
             {/* The one benefit, said once. Cancelling is in the disclosure under the plans. */}
             <Text className="mt-2 font-sans text-body text-ink-2">{`Free covers ${limit} saves a month. Pro gives you ${groupDigits(MONTHLY_SAVES.pro)}.`}</Text>
           </Reveal>
@@ -390,11 +426,17 @@ export function PaywallScreen() {
                   <Button title="Try again" variant="secondary" onPress={() => plansQuery.refetch()} loading={plansQuery.isRefetching} className="mt-3" />
                 </View>
               ) : (
-                <View accessibilityRole="radiogroup" className="gap-3">
-                  {plans.map((p) => (
-                    <PlanCard key={p.id} plan={p} checked={selected?.id === p.id} savePercent={savePercent} onPress={() => setPicked(p.id)} />
-                  ))}
-                </View>
+                <>
+                  <View accessibilityRole="radiogroup" className="gap-3">
+                    {plans.map((p) => (
+                      <PlanCard key={p.id} plan={p} checked={selected?.id === p.id} savePercent={savePercent} onPress={() => setPicked(p.id)} />
+                    ))}
+                  </View>
+                  {/* The yearly price a day, from the store's own price and currency (PAY-4). */}
+                  {yearly && perDay(yearly) ? (
+                    <Text className="mt-3 font-sans text-meta text-ink-2">{`Yearly is about ${perDay(yearly)} a day, less than a coffee.`}</Text>
+                  ) : null}
+                </>
               )}
             </View>
           </Reveal>
@@ -409,6 +451,24 @@ export function PaywallScreen() {
               <Text className="font-sans text-meta text-ink-3">·</Text>
               <LegalLink label="Privacy" onPress={() => router.push("/legal/privacy")} />
             </View>
+          </Reveal>
+
+          <Reveal index={3}>
+            <View className="mt-6">
+              <Text accessibilityRole="header" className="font-display text-display-sm text-ink">
+                Questions
+              </Text>
+              {paywallFaq(limit, plans.find((p) => p.trialDays)?.trialDays ?? null).map(({ q, a }) => (
+                <View key={q} className="mt-4">
+                  <Text className="font-sans-semibold text-body text-ink">{q}</Text>
+                  <Text className="mt-1 font-sans text-body text-ink-2">{a}</Text>
+                </View>
+              ))}
+            </View>
+            {/* The main button again, so it's right there once the questions are answered (PAY-10). The pinned one shows the progress. */}
+            {showCta && selected ? (
+              <Button title={ctaLabel(selected)} size="lg" onPress={subscribe} disabled={busy !== null} className="mt-6" />
+            ) : null}
           </Reveal>
         </View>
       </ScrollView>

@@ -35,6 +35,22 @@ export function formatMoney(amount: number, currency: string): string {
   }
 }
 
+/**
+ * "$0.11": a yearly price spread over its days (PAY-4), in the store's currency, rounded up to
+ * the currency's smallest unit so it never reads cheaper than it is. Null for other periods.
+ */
+export function perDay(plan: PlanOffer): string | null {
+  if (plan.period !== "year" || plan.amount <= 0) return null;
+  let digits = 2;
+  try {
+    digits = new Intl.NumberFormat("en-US", { style: "currency", currency: plan.currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    // An unknown currency code: formatMoney prints it as "0.11 XYZ", two decimals.
+  }
+  const unit = 10 ** digits;
+  return formatMoney(Math.ceil((plan.amount / 365) * unit - 1e-9) / unit, plan.currency);
+}
+
 export const planName = (plan: PlanOffer) => (plan.id === "yearly" ? "Yearly" : "Monthly");
 
 /** "$39.99/year" */
