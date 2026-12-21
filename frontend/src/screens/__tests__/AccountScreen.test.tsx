@@ -4,7 +4,7 @@ import { Linking, Text } from "react-native";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { ApiError, type InstagramLink, type LatelyApi, type Me, type Preferences } from "../../api/contract";
+import { ApiError, type ExportDownload, type InstagramLink, type LatelyApi, type Me, type Preferences } from "../../api/contract";
 import { createDemoBilling } from "../../billing/demo";
 import { PRO_CONFIRMING } from "../../billing/plans";
 import { PLAY_SUBSCRIPTIONS_URL } from "../../billing/types";
@@ -184,6 +184,16 @@ test("the delete dialog offers the export first", async () => {
   const api = demoApi();
   const requestExport = jest.spyOn(api, "requestExport");
   const deleteAccount = jest.spyOn(api, "deleteAccount");
+  // The archive is still being built while the test looks, and is ready at the end. Left
+  // "queued", the export's poll (real timers, every 3 s) would outlive this file and toast into
+  // whichever test file runs next in the worker.
+  let finishExport: (download: ExportDownload) => void = () => {};
+  const downloadExport = jest.spyOn(api, "downloadExport").mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finishExport = resolve;
+      }),
+  );
   await renderWithProviders(<AccountScreen />, { api });
   await screen.findByText("Sam Carter");
   await fireEvent.press(screen.getByText("Delete account"));
@@ -194,6 +204,9 @@ test("the delete dialog offers the export first", async () => {
   // The dialog closes and the archive row is usually off screen: a toast says it started.
   expect(screen.getByText("Preparing your archive…")).toBeTruthy();
   expect(screen.getByText("Preparing…")).toBeTruthy();
+  await waitFor(() => expect(downloadExport).toHaveBeenCalled());
+  await act(async () => finishExport({ status: "ready", filename: "lately-export-20261010.json", json: "{}" }));
+  expect(await screen.findByText("Download")).toBeTruthy();
 });
 
 test("no placeholder password row (Lately has no passwords)", async () => {
