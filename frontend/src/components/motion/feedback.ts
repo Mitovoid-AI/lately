@@ -32,13 +32,16 @@ export function usePop() {
   return { style, pop };
 }
 
-/** A short horizontal shake with an error haptic: "that didn't work". With Reduce Motion on, only the haptic. */
+/**
+ * A short horizontal shake with an error haptic: "that didn't work". With Reduce Motion on, only
+ * the haptic. Pass `withHaptic: false` where the failure already buzzed.
+ */
 export function useShake() {
   const reduced = useReducedMotion();
   const x = useSharedValue(0);
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
-  const shake = useCallback(() => {
-    haptic.error();
+  const shake = useCallback((withHaptic = true) => {
+    if (withHaptic) haptic.error();
     if (reduced) return;
     x.set(
       withSequence(

@@ -1,10 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Text } from "react-native";
+import Animated from "react-native-reanimated";
 
 import type { Stack, StackDetail } from "../api/contract";
 import { useApi } from "../api/index";
 import { Button } from "./Button";
+import { useShake } from "./motion/feedback";
 import { TextField } from "./TextField";
 
 /**
@@ -28,6 +30,7 @@ export function NewStackForm({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const inFlight = useRef(false);
+  const shake = useShake();
   const unchanged = !!renaming && name.trim() === renaming.name;
 
   async function create() {
@@ -56,6 +59,8 @@ export function NewStackForm({
       setName("");
       await onCreated(stack);
     } catch {
+      // The name field and its message shake together (UX-03): this name didn't take.
+      shake.shake();
       setFailed(true);
     } finally {
       inFlight.current = false;
@@ -68,24 +73,26 @@ export function NewStackForm({
       <Text accessibilityRole="header" className="font-display text-display-md text-ink">
         {renaming ? "Rename stack" : "New stack"}
       </Text>
-      <TextField
-        value={name}
-        onChangeText={(t) => {
-          setName(t);
-          if (failed) setFailed(false);
-        }}
-        placeholder="e.g. Cafes to try"
-        accessibilityLabel="Stack name"
-        maxLength={60}
-        autoFocus
-        onSubmitEditing={create}
-        className="mt-4"
-      />
-      {failed ? (
-        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="mt-2 font-sans text-meta text-danger">
-          {renaming ? "Couldn't rename the stack. Try again." : "Couldn't create the stack. Try again."}
-        </Text>
-      ) : null}
+      <Animated.View style={shake.style}>
+        <TextField
+          value={name}
+          onChangeText={(t) => {
+            setName(t);
+            if (failed) setFailed(false);
+          }}
+          placeholder="e.g. Cafes to try"
+          accessibilityLabel="Stack name"
+          maxLength={60}
+          autoFocus
+          onSubmitEditing={create}
+          className="mt-4"
+        />
+        {failed ? (
+          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="mt-2 font-sans text-meta text-danger">
+            {renaming ? "Couldn't rename the stack. Try again." : "Couldn't create the stack. Try again."}
+          </Text>
+        ) : null}
+      </Animated.View>
       <Button
         title={renaming ? "Save" : "Create"}
         onPress={create}

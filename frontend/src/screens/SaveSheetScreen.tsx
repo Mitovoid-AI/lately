@@ -25,6 +25,7 @@ import { Button } from "../components/Button";
 import { Chip } from "../components/Chip";
 import { EdgeFades } from "../components/EdgeFades";
 import { Icon, type IconName } from "../components/Icon";
+import { useShake } from "../components/motion/feedback";
 import { PressableScale } from "../components/motion/PressableScale";
 import { PopIn, Reveal } from "../components/motion/Reveal";
 import { usePresence } from "../components/motion/usePresence";
@@ -161,6 +162,13 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
   const [input, setInput] = useState("");
   // Why the pasted text was not saved (or could not be pasted), said under the field.
   const [pasteError, setPasteError] = useState<string | null>(null);
+  // A link that won't do shakes the field (UX-03). The paths that refuse a link have already
+  // buzzed, so the shake is silent.
+  const pasteShake = useShake();
+  const { shake: shakePaste } = pasteShake;
+  useEffect(() => {
+    if (pasteError) shakePaste(false);
+  }, [pasteError, shakePaste]);
   const [busy, setBusy] = useState(shared);
   const [outcome, setOutcome] = useState<SaveOutcome | null>(null);
   const [savedText, setSavedText] = useState(text ?? "");
@@ -441,39 +449,41 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
     content = (
       <View>
         <Text className="font-display text-display-md text-ink" textBreakStrategy="balanced">Paste a reel link</Text>
-        <TextField
-          value={input}
-          onChangeText={(t) => {
-            setInput(t);
-            if (pasteError) setPasteError(null);
-          }}
-          placeholder="instagram.com/reel/…"
-          accessibilityLabel="Reel link"
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoFocus
-          onSubmitEditing={submitPasted}
-          className="mt-4"
-          trailing={
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel="Paste"
-              onPress={pasteLink}
-              highlightColor={colors.raised}
-              containerClassName="-mr-2 ml-2"
-              className="min-h-11 justify-center rounded-ctl px-3"
-            >
-              <Text maxFontSizeMultiplier={1.5} className="font-sans-semibold text-meta text-ink">
-                Paste
-              </Text>
-            </PressableScale>
-          }
-        />
-        {pasteError ? (
-          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="mt-2 font-sans text-meta text-danger">
-            {pasteError}
-          </Text>
-        ) : null}
+        <Animated.View style={pasteShake.style}>
+          <TextField
+            value={input}
+            onChangeText={(t) => {
+              setInput(t);
+              if (pasteError) setPasteError(null);
+            }}
+            placeholder="instagram.com/reel/…"
+            accessibilityLabel="Reel link"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoFocus
+            onSubmitEditing={submitPasted}
+            className="mt-4"
+            trailing={
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel="Paste"
+                onPress={pasteLink}
+                highlightColor={colors.raised}
+                containerClassName="-mr-2 ml-2"
+                className="min-h-11 justify-center rounded-ctl px-3"
+              >
+                <Text maxFontSizeMultiplier={1.5} className="font-sans-semibold text-meta text-ink">
+                  Paste
+                </Text>
+              </PressableScale>
+            }
+          />
+          {pasteError ? (
+            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="mt-2 font-sans text-meta text-danger">
+              {pasteError}
+            </Text>
+          ) : null}
+        </Animated.View>
         <Button title="Save" onPress={submitPasted} disabled={!input.trim()} className="mt-4" />
         <Button title="Cancel" variant="ghost" onPress={close} className="mt-1" />
       </View>

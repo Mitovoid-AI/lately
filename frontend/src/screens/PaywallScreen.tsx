@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { PlanSync } from "../api/contract";
@@ -13,6 +14,7 @@ import { Button } from "../components/Button";
 import { HEADER_HEIGHT } from "../components/Header";
 import { Icon } from "../components/Icon";
 import { IconButton } from "../components/motion/IconButton";
+import { useShake } from "../components/motion/feedback";
 import { PressableScale } from "../components/motion/PressableScale";
 import { PopIn, Reveal } from "../components/motion/Reveal";
 import { Skeleton, SkeletonGroup } from "../components/Skeleton";
@@ -215,6 +217,7 @@ export function PaywallScreen() {
   const [manageProblem, setManageProblem] = useState<string | null>(null);
   const working = useRef(false);
   const recheckLatch = useRef(false);
+  const noticeShake = useShake();
 
   const close = useCallback(() => goBack(router), [router]);
 
@@ -256,7 +259,8 @@ export function PaywallScreen() {
         setNotice({ tone: "info", text: e.message, retry: "restore" });
         void syncPlan();
       } else {
-        haptic.error();
+        // The notice shakes in as it appears (UX-03), with the error buzz.
+        noticeShake.shake();
         setNotice({ tone: "error", text: messageOf(e), retry: kind });
       }
     } finally {
@@ -393,14 +397,16 @@ export function PaywallScreen() {
       <View className="border-t border-hairline bg-canvas" style={{ paddingBottom: Math.max(insets.bottom, 12) + 4 }}>
         <View className="w-full self-center px-4 pt-3" style={{ maxWidth: MAX_WIDTH }}>
           {notice ? (
-            <View className={`mb-3 rounded-xl px-3 py-2.5 ${notice.tone === "error" ? "bg-danger-soft" : "bg-raised"}`}>
-              <Text accessibilityRole="alert" className={`font-sans text-meta ${notice.tone === "error" ? "text-danger" : "text-ink-2"}`}>
-                {notice.text}
-              </Text>
-              {notice.retry ? (
-                <Button title="Try again" variant="ghost" onPress={notice.retry === "buy" ? subscribe : restore} className="mt-1 self-start" />
-              ) : null}
-            </View>
+            <Animated.View style={noticeShake.style}>
+              <View className={`mb-3 rounded-xl px-3 py-2.5 ${notice.tone === "error" ? "bg-danger-soft" : "bg-raised"}`}>
+                <Text accessibilityRole="alert" className={`font-sans text-meta ${notice.tone === "error" ? "text-danger" : "text-ink-2"}`}>
+                  {notice.text}
+                </Text>
+                {notice.retry ? (
+                  <Button title="Try again" variant="ghost" onPress={notice.retry === "buy" ? subscribe : restore} className="mt-1 self-start" />
+                ) : null}
+              </View>
+            </Animated.View>
           ) : null}
           {pending ? (
             <>
