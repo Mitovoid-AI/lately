@@ -10,6 +10,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
 import { IconButton } from "../components/motion/IconButton";
 import { PressableScale } from "../components/motion/PressableScale";
+import { SwipeRow } from "../components/motion/SwipeRow";
 import { cardTitle } from "../components/ReelCard";
 import { SubScreen } from "../components/settings/SubScreen";
 import { Skeleton, SkeletonGroup } from "../components/Skeleton";
@@ -115,36 +116,53 @@ export function WaitingScreen() {
         {saves.map((s) => {
           const title = cardTitle(s);
           return (
-            <View key={s.id} className="flex-row items-center rounded-[20px] border border-hairline bg-card pr-1">
-              <PressableScale
-                accessibilityRole="button"
-                accessibilityLabel={`${title}, waiting${s.starred ? ", starred" : ""}, saved ${relativeShort(s.created_at, now)}`}
-                onPress={() => router.push(`/reel/${s.id}`)}
-                scaleTo={0.98}
-                highlightColor={colors.raised}
-                containerClassName="flex-1"
-                // Concentric: the 20 corner is the lock tile's 8 plus the 12 of padding around it.
-                className="min-h-16 flex-row items-center rounded-[20px] py-2 pl-3 pr-2"
-              >
-                <View className="h-11 w-11 items-center justify-center rounded-lg bg-raised">
-                  <Icon name="lock-outline" size={20} color={colors.ink2} />
-                </View>
-                <View className="ml-3 flex-1">
-                  <Text numberOfLines={2} className="font-sans-medium text-body text-ink">
-                    {title}
-                  </Text>
-                  <Text className="font-sans text-meta text-ink-2">{relativeShort(s.created_at, now)}</Text>
-                </View>
-              </PressableScale>
-              <IconButton
-                icon={s.starred ? "star" : "star-border"}
-                size={22}
-                color={s.starred ? colors.accentText : colors.ink2}
-                label={s.starred ? `Unstar ${title}` : `Star ${title}: make it a card first`}
-                onPress={() => star(s)}
-              />
-              <IconButton icon="delete-outline" size={22} color={colors.ink2} label={`Delete ${title}`} onPress={() => setRemoving(s)} />
-            </View>
+            <SwipeRow
+              key={s.id}
+              testID={`swipe-${s.id}`}
+              radius={20}
+              actions={[
+                {
+                  key: "star",
+                  label: s.starred ? "Unstar" : "Star",
+                  icon: s.starred ? "star-border" : "star",
+                  color: colors.accentText,
+                  background: colors.warm,
+                  onPress: () => star(s),
+                },
+                { key: "delete", label: "Delete", icon: "delete-outline", color: colors.danger, background: colors.dangerSoft, onPress: () => setRemoving(s) },
+              ]}
+            >
+              <View className="flex-row items-center rounded-[20px] border border-hairline bg-card pr-1">
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityLabel={`${title}, waiting${s.starred ? ", starred" : ""}, saved ${relativeShort(s.created_at, now)}`}
+                  onPress={() => router.push(`/reel/${s.id}`)}
+                  scaleTo={0.98}
+                  highlightColor={colors.raised}
+                  containerClassName="flex-1"
+                  // Concentric: the 20 corner is the lock tile's 8 plus the 12 of padding around it.
+                  className="min-h-16 flex-row items-center rounded-[20px] py-2 pl-3 pr-2"
+                >
+                  <View className="h-11 w-11 items-center justify-center rounded-lg bg-raised">
+                    <Icon name="lock-outline" size={20} color={colors.ink2} />
+                  </View>
+                  <View className="ml-3 flex-1">
+                    <Text numberOfLines={2} className="font-sans-medium text-body text-ink">
+                      {title}
+                    </Text>
+                    <Text className="font-sans text-meta text-ink-2">{relativeShort(s.created_at, now)}</Text>
+                  </View>
+                </PressableScale>
+                <IconButton
+                  icon={s.starred ? "star" : "star-border"}
+                  size={22}
+                  color={s.starred ? colors.accentText : colors.ink2}
+                  label={s.starred ? `Unstar ${title}` : `Star ${title}: make it a card first`}
+                  onPress={() => star(s)}
+                />
+                <IconButton icon="delete-outline" size={22} color={colors.ink2} label={`Delete ${title}`} onPress={() => setRemoving(s)} />
+              </View>
+            </SwipeRow>
           );
         })}
       </View>

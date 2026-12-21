@@ -1,4 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { State } from "react-native-gesture-handler";
+import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 
 import { NOW } from "../../test/fixtures";
 import { demoApi, renderWithProviders } from "../../test/render";
@@ -63,6 +65,45 @@ test("a waiting reel can be deleted after confirming", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Delete" }));
   expect(deleteSave).toHaveBeenCalledWith(a.reel_id);
   expect(await screen.findByText(/Nothing is waiting\./)).toBeTruthy();
+});
+
+/** The swipe actions are hidden from screen readers (the row keeps its own buttons). */
+const HIDDEN = { includeHiddenElements: true };
+
+/** Drags a waiting row left, past halfway, and lets go. */
+async function swipeOpen(id: string) {
+  await act(async () => {
+    fireGestureHandler(getByGestureTestId(`swipe-${id}`), [
+      { state: State.BEGAN, translationX: 0 },
+      { state: State.ACTIVE, translationX: -40 },
+      { translationX: -170 },
+      { state: State.END, translationX: -170, velocityX: -600 },
+    ]);
+    // The row tells React it is open from the UI thread: a microtask in Jest, which the fake
+    // timers hold until they tick. Run it now.
+    jest.runAllTicks();
+  });
+}
+
+test("swiping a row left shows star and delete behind it; the buttons stay", async () => {
+  const { api, a } = await withWaiting();
+  const setStarred = jest.spyOn(api, "setStarred");
+  await renderWithProviders(<WaitingScreen />, { api });
+  await screen.findByLabelText(/, waiting, saved/);
+  // Closed, the actions behind the row can't be hit.
+  await fireEvent.press(screen.getByTestId(`swipe-${a.reel_id}-star`, HIDDEN));
+  expect(setStarred).not.toHaveBeenCalled();
+
+  await swipeOpen(a.reel_id);
+  await fireEvent.press(screen.getByTestId(`swipe-${a.reel_id}-star`, HIDDEN));
+  expect(setStarred).toHaveBeenCalledWith(a.reel_id, true);
+  expect(await screen.findByLabelText(/^Unstar /)).toBeTruthy();
+
+  // Delete from the swipe asks first, like the button does.
+  await swipeOpen(a.reel_id);
+  await fireEvent.press(screen.getByTestId(`swipe-${a.reel_id}-delete`, HIDDEN));
+  expect(screen.getByText("Delete this waiting reel?")).toBeTruthy();
+  expect(screen.getByLabelText(/^Delete /)).toBeTruthy();
 });
 
 test("with nothing waiting it says what the list is for", async () => {
