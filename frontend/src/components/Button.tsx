@@ -7,6 +7,7 @@ import type { Palette } from "../theme/tokens";
 import { useTheme } from "../theme/ThemeProvider";
 import { Icon, type IconName } from "./Icon";
 import { PressableScale } from "./motion/PressableScale";
+import { RollingText } from "./motion/RollingText";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -59,9 +60,12 @@ export function Button({
   loading = false,
   size = "md",
   haptic,
+  rollingTitle = false,
   className = "",
 }: {
   title: string;
+  /** Numbers in the title roll when they change ("Add 3 saves" → "Add 4 saves"). */
+  rollingTitle?: boolean;
   onPress?: () => void;
   variant?: Variant;
   icon?: IconName;
@@ -110,12 +114,22 @@ export function Button({
                 <Icon name={icon} size={20} color={colors[ICON_COLOR[variant]]} />
               </View>
             ) : null}
-            <Text
-              maxFontSizeMultiplier={LABEL_MAX_SCALE}
-              className={`shrink text-center font-sans-semibold text-body ${LABEL[variant]}`}
-            >
-              {title}
-            </Text>
+            {rollingTitle ? (
+              <View className="shrink">
+                <RollingText
+                  maxFontSizeMultiplier={LABEL_MAX_SCALE}
+                  className={`text-center font-sans-semibold text-body ${LABEL[variant]}`}
+                  text={title}
+                />
+              </View>
+            ) : (
+              <Text
+                maxFontSizeMultiplier={LABEL_MAX_SCALE}
+                className={`shrink text-center font-sans-semibold text-body ${LABEL[variant]}`}
+              >
+                {title}
+              </Text>
+            )}
           </View>
         </Animated.View>
       )}

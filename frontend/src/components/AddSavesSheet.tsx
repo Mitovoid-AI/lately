@@ -161,6 +161,7 @@ export function AddSavesSheet({
       )}
       <Button
         title={picked.length ? `Add ${countOf(picked.length, "save")}` : "Add saves"}
+        rollingTitle
         onPress={add}
         disabled={picked.length === 0}
         loading={busy}

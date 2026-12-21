@@ -9,6 +9,7 @@ import { useApi } from "../api/index";
 import { ErrorState } from "../components/ErrorState";
 import { IconButton } from "../components/motion/IconButton";
 import { Reveal, useEntranceWindow } from "../components/motion/Reveal";
+import { RollingText } from "../components/motion/RollingText";
 import { BestMatch, CompactRow } from "../components/search/ResultRows";
 import { SearchField } from "../components/search/SearchField";
 import { IdleState, NoResults, SearchSkeleton } from "../components/search/SearchStates";
@@ -192,9 +193,11 @@ export function SearchScreen() {
               <View className="flex-row items-baseline justify-between">
                 <SectionLabel>Best match</SectionLabel>
                 {/* A live region: a screen reader says how many came back when the results change. */}
-                <Text accessibilityLiveRegion="polite" className="font-sans text-meta text-ink-2">
-                  {`${countOf(hits.length, "save")} found`}
-                </Text>
+                <RollingText
+                  accessibilityLiveRegion="polite"
+                  className="font-sans text-meta text-ink-2"
+                  text={`${countOf(hits.length, "save")} found`}
+                />
               </View>
               <View className="mt-3">
                 <BestMatch hit={best} now={now} onOpen={open} />

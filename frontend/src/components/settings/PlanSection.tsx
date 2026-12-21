@@ -11,10 +11,10 @@ import { groupDigits } from "../../lib/counts";
 import { shortDate } from "../../lib/dates";
 import { haptic } from "../../lib/haptics";
 import { useTheme } from "../../theme/ThemeProvider";
-import { TABULAR } from "../../theme/typography";
 import { updateSource } from "../../updates/release";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
+import { RollingText } from "../motion/RollingText";
 import { useToast } from "../Toast";
 import { longDate } from "./longDate";
 import { SettingsRow, SettingsSection } from "./SettingsSection";
@@ -96,9 +96,10 @@ export function PlanSection({ me }: { me: Me }) {
   // Every plan has a monthly limit (#60), so every plan shows how much of it is used.
   return (
     <SettingsSection icon="calendar-today" title={PLAN_TITLE[me.plan]}>
-      <Text className="font-sans-semibold text-body text-ink" style={TABULAR}>
-        {`${used} of ${groupDigits(me.saves_limit)} ${me.saves_limit === 1 ? "save" : "saves"} this month`}
-      </Text>
+      <RollingText
+        className="font-sans-semibold text-body text-ink"
+        text={`${used} of ${groupDigits(me.saves_limit)} ${me.saves_limit === 1 ? "save" : "saves"} this month`}
+      />
       <View
         accessible
         accessibilityRole="progressbar"
