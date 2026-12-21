@@ -30,6 +30,7 @@ import { createHttpApi } from "../api/http";
 import { ApiProvider, createApi } from "../api/index";
 import { AuthProvider, useAuth } from "../auth/AuthProvider";
 import { BillingProvider } from "../billing/BillingProvider";
+import { ThemeWipeProvider } from "../components/motion/ThemeWipe";
 import { ToastProvider } from "../components/Toast";
 import { Button } from "../components/Button";
 import { OfflineBanner } from "../components/OfflineBanner";
@@ -188,7 +189,8 @@ function ThemedRoot({ children }: { children: ReactNode }) {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.canvas }}>
       <SafeAreaProvider>
         <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-        {children}
+        {/* A theme change opens from the tapped card (TR-01). */}
+        <ThemeWipeProvider>{children}</ThemeWipeProvider>
         {Platform.OS === "web" && <Analytics />}
       </SafeAreaProvider>
     </GestureHandlerRootView>

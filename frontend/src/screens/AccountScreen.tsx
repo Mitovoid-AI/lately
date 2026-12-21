@@ -16,6 +16,7 @@ import { ErrorState } from "../components/ErrorState";
 import { HEADER_HEIGHT, LOGO, ScrollHairline } from "../components/Header";
 import { Icon, type IconName } from "../components/Icon";
 import { IconButton } from "../components/motion/IconButton";
+import { useThemeWipe } from "../components/motion/ThemeWipe";
 import { PressableScale } from "../components/motion/PressableScale";
 import { Reveal } from "../components/motion/Reveal";
 import { appVersionLabel, reportProblemUrl, supportEmail } from "../components/settings/about";
@@ -132,6 +133,7 @@ export function AccountScreen() {
   const me = meQuery.data;
   const billing = useBilling();
   const { prefs, update, loaded: prefsLoaded, failed: prefsFailed, retry: retryPrefs, retrying: retryingPrefs } = usePreferences();
+  const wipeTheme = useThemeWipe();
   const device = useDevicePrefs();
   const queue = useSaveQueue();
   const instagram = useInstagramLink().data;
@@ -372,7 +374,12 @@ export function AccountScreen() {
                     key={t.theme}
                     check
                     selected={prefs.theme === t.theme}
-                    onPress={() => update({ theme: t.theme })}
+                    onPress={(e) => {
+                      // The new theme opens out from where the card was tapped (TR-01).
+                      if (prefs.theme === t.theme) return;
+                      const to = t.theme === "system" ? undefined : t.theme;
+                      wipeTheme({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }, () => update({ theme: t.theme }), to);
+                    }}
                     top={
                       <View>
                         <Icon name={t.icon} size={20} color={prefs.theme === t.theme ? colors.accentText : colors.ink2} />

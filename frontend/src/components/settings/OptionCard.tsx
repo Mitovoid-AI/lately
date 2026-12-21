@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet, Text, type GestureResponderEvent } from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
@@ -31,7 +31,7 @@ export function OptionCard({
   check = false,
 }: {
   selected: boolean;
-  onPress: () => void;
+  onPress: (e: GestureResponderEvent) => void;
   top: ReactNode;
   label: string;
   check?: boolean;
