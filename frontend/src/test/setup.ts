@@ -32,8 +32,26 @@ jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
 
 // Reanimated's Jest mock: every animation lands on its final value at once (and fires its
 // callback), layout animations are no-ops, Animated.View is a plain View.
+//
+// The worklets mock hops back to JS (scheduleOnRN, runOnJS) with the global queueMicrotask,
+// which Jest's modern fake timers replace too. Under jest.useFakeTimers() the hop then waited
+// for the next fake-clock tick (with `advanceTimers`, 20 ms of real time later), so a Sheet or
+// ConfirmDialog closed by one press could still be mounted when the next query ran, depending on
+// how fast the runner was. The hop keeps the real queueMicrotask, so it lands in the same act()
+// as the press that caused it, with or without fake timers.
+const mockQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
 /* eslint-disable @typescript-eslint/no-require-imports */
-jest.mock("react-native-worklets", () => require("react-native-worklets/src/mock"));
+jest.mock("react-native-worklets", () => {
+  const runOnJS =
+    <A extends unknown[]>(fn: (...args: A) => unknown) =>
+    (...args: A) =>
+      mockQueueMicrotask(() => fn(...args));
+  return {
+    ...require("react-native-worklets/src/mock"),
+    runOnJS,
+    scheduleOnRN: <A extends unknown[]>(fn: (...args: A) => unknown, ...args: A) => runOnJS(fn)(...args),
+  };
+});
 jest.mock("react-native-reanimated", () => ({
   ...require("react-native-reanimated/mock"),
   useReducedMotion: () => true,

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { useState } from "react";
 
 import { ConfirmDialog } from "../ConfirmDialog";
 
@@ -63,4 +64,24 @@ test("the dimmed backdrop closes on a tap but is not a stop for a screen reader"
   const backdrop = screen.getByLabelText("Dismiss");
   expect(backdrop.props.accessible).toBe(false);
   expect(backdrop.props.importantForAccessibility).toBe("no");
+});
+
+function Closable() {
+  const [open, setOpen] = useState(true);
+  return (
+    <ConfirmDialog visible={open} title="Delete?" message="Gone for good." confirmLabel="Delete" onCancel={() => setOpen(false)} onConfirm={() => {}} />
+  );
+}
+
+// Screen tests run on fake timers and query right after closing one overlay and opening the next,
+// so the exit must not wait for a fake-clock tick to unmount (see src/test/setup.ts).
+test("under fake timers, the dialog is gone as soon as the closing press settles", async () => {
+  jest.useFakeTimers();
+  try {
+    await render(<Closable />);
+    await fireEvent.press(screen.getByText("Cancel"));
+    expect(screen.queryByText("Delete?")).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
 });
