@@ -45,6 +45,7 @@ export function SaveTracker({
   unreachable = false,
   first = false,
   onOpenCard,
+  note: noteOverride,
 }: {
   status: ReelStatus;
   stage: SaveStage | null | undefined;
@@ -54,11 +55,13 @@ export function SaveTracker({
   first?: boolean;
   /** Pressed on "Open card" once the card is ready. Without it (the card's own screen) there is no button. */
   onOpenCard?: () => void;
+  /** The line under the steps, when the screen knows better (the link is still on its way). */
+  note?: string;
 }) {
   const { colors } = useTheme();
   const steps = trackerSteps(status, stage);
   const ready = status !== "pending";
-  const note = trackerNote({ status, stage, slow, unreachable, first });
+  const note = noteOverride ?? trackerNote({ status, stage, slow, unreachable, first });
 
   return (
     <View className="mt-4 rounded-ctl border border-hairline px-4 py-3">

@@ -3,7 +3,6 @@ import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator,
   BackHandler,
   Keyboard,
   KeyboardAvoidingView,
@@ -33,6 +32,7 @@ import { Celebrate, SavedCheck } from "../components/save/Celebrate";
 import { isFirstCard } from "../components/save/firstCard";
 import { SaveTracker } from "../components/save/SaveTracker";
 import { SHEET_RESIZE, SheetPanel, useSheetMotion } from "../components/Sheet";
+import { Skeleton, SkeletonGroup } from "../components/Skeleton";
 import { TextField } from "../components/TextField";
 import { useToast } from "../components/Toast";
 import { useNow } from "../hooks/useNow";
@@ -75,6 +75,9 @@ export const NOTE_LOST = "Couldn't save your note. You can add it on the card.";
 
 // Each state of the sheet dissolves in; the sheet's height eases to fit it.
 const STATE_IN = FadeIn.duration(DURATION.state);
+
+/** Under the steps while the link is on its way to the server (the save isn't made yet). */
+export const SENDING_NOTE = "Sending the link to Lately…";
 
 /** How tall the on-screen keyboard is right now (0 when it is down), so the sheet can leave it room. */
 function useKeyboardHeight() {
@@ -451,10 +454,13 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
 
   let content: ReactNode;
   if (phase === "busy") {
+    // Not a bare spinner: the steps a card goes through, the first one under way (UX-10).
     content = (
-      <View className="items-center py-10">
-        <ActivityIndicator color={colors.ink2} />
-        <Text className="mt-3 font-sans text-body text-ink-2">Saving…</Text>
+      <View className="pb-2">
+        <Text accessibilityRole="header" className="font-display text-display-md text-ink">
+          Saving
+        </Text>
+        <SaveTracker status="pending" stage={null} note={SENDING_NOTE} />
       </View>
     );
   } else if (!outcome) {
@@ -629,10 +635,11 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
         body={card ? `${savedAgo(card.created_at, now)}.` : undefined}
       >
         {existing.isLoading ? (
-          <View className="mt-4 flex-row items-center">
-            <ActivityIndicator color={colors.ink2} />
-            <Text className="ml-3 font-sans text-body text-ink-2">Checking your saves</Text>
-          </View>
+          // The shape of what is coming (when it was saved, and its note), not a spinner (UX-13).
+          <SkeletonGroup label="Checking your saves" style={{ marginTop: 16 }}>
+            <Skeleton style={{ height: 14, width: "45%", borderRadius: 7 }} />
+            <Skeleton style={{ marginTop: 12, height: 46, borderRadius: 12 }} />
+          </SkeletonGroup>
         ) : null}
         {existing.isError ? (
           <View className="mt-4">

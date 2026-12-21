@@ -11,7 +11,7 @@ import { fakeBilling } from "../../test/fakeBilling";
 import { NOW } from "../../test/fixtures";
 import { createMemoryStore } from "../../test/memoryStore";
 import { demoApi, renderWithProviders } from "../../test/render";
-import { AUTO_RETURN_MS, NOTE_LOST, PASTE_EMPTY, PASTE_NO_LINK, SaveSheetScreen } from "../SaveSheetScreen";
+import { AUTO_RETURN_MS, NOTE_LOST, PASTE_EMPTY, PASTE_NO_LINK, SaveSheetScreen, SENDING_NOTE } from "../SaveSheetScreen";
 
 let mockCanGoBack = true;
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn(), canGoBack: () => mockCanGoBack };
@@ -85,6 +85,20 @@ test("shared text is saved right away; a note can be added", async () => {
   await fireEvent.press(screen.getByText("Save note"));
   expect(setNote).toHaveBeenCalledWith("s-new-1", "for june");
   expect(mockRouter.back).toHaveBeenCalled();
+});
+
+test("while the link is on its way the sheet shows the first step under way, not a bare spinner", async () => {
+  mockParams = { text: link("NEW123") };
+  const api = demoApi();
+  let land!: () => void;
+  const real = api.createSave.bind(api);
+  jest.spyOn(api, "createSave").mockImplementation((t) => new Promise((r) => (land = () => r(real(t)))));
+  await renderWithProviders(<SaveSheetScreen />, { api });
+  expect(await screen.findByLabelText("Getting the reel, in progress")).toBeTruthy();
+  expect(screen.getByLabelText("Listening to it, up next")).toBeTruthy();
+  expect(screen.getByText(SENDING_NOTE)).toBeTruthy();
+  await act(async () => land());
+  expect(await screen.findByText("Saved")).toBeTruthy();
 });
 
 test("a shared save fires the device hint without waiting for it", async () => {
