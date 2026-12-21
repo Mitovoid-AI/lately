@@ -532,9 +532,7 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
     content = (
       <View>
         <View className="flex-row items-center">
-          <PopIn>
-            <SavedCheck size={48} />
-          </PopIn>
+          <SavedCheck size={48} />
           <Reveal index={1} style={{ marginLeft: 12, flex: 1 }}>
             <Text accessibilityLiveRegion="polite" accessibilityRole="header" className="font-display text-display-lg text-ink" textBreakStrategy="balanced">
               Saved
@@ -560,9 +558,7 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
           {celebrating ? (
             <Celebrate size={48} />
           ) : (
-            <PopIn>
-              <SavedCheck size={48} />
-            </PopIn>
+            <SavedCheck size={48} />
           )}
           <Reveal index={1} style={{ marginLeft: 12, flex: 1 }}>
             <Text className="font-display text-display-lg text-ink" textBreakStrategy="balanced">Saved</Text>

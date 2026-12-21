@@ -14,6 +14,7 @@ import { Button, MORPH_SUCCESS_MS } from "../components/Button";
 import { HEADER_HEIGHT } from "../components/Header";
 import { Icon } from "../components/Icon";
 import { IconButton } from "../components/motion/IconButton";
+import { DrawnCheck } from "../components/motion/DrawnCheck";
 import { useShake } from "../components/motion/feedback";
 import { PressableScale } from "../components/motion/PressableScale";
 import { PopIn, Reveal } from "../components/motion/Reveal";
@@ -193,12 +194,17 @@ function ProState({
     <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
       <TopBar onClose={onDone} />
       <View className="flex-1 items-center justify-center px-4">
-        <PopIn>
-          <View className="h-20 w-20 items-center justify-center rounded-full bg-warm">
-            {/* The done check keeps the marigold ink; the clock for "turning on" is quiet. */}
-            <Icon name={confirming ? "schedule" : "check"} size={38} color={confirming ? colors.ink2 : colors.accentText} />
-          </View>
-        </PopIn>
+        {confirming ? (
+          <PopIn>
+            {/* The clock for "turning on" is quiet. */}
+            <View className="h-20 w-20 items-center justify-center rounded-full bg-warm">
+              <Icon name="schedule" size={38} color={colors.ink2} />
+            </View>
+          </PopIn>
+        ) : (
+          // The done check keeps the marigold ink, and draws itself (TR-08).
+          <DrawnCheck size={80} color={colors.accentText} fill={colors.warm} stroke={1.6} />
+        )}
         <Reveal index={1}>
           <Text className="mt-6 text-center font-display-heavy text-ink" style={HERO} textBreakStrategy="balanced">
             {confirming ? "Turning Pro on" : plan === "max" ? "You're on Pro Max" : "You're on Pro"}

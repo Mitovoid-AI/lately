@@ -11,7 +11,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ErrorState } from "../components/ErrorState";
-import { Icon } from "../components/Icon";
+import { DrawnCheck } from "../components/motion/DrawnCheck";
 import { longDate } from "../components/settings/longDate";
 import { SubScreen } from "../components/settings/SubScreen";
 import { codeIsLive, INSTAGRAM_KEY, useInstagramLink } from "../components/settings/useInstagramLink";
@@ -198,7 +198,7 @@ export function InstagramScreen({ required = false }: { required?: boolean } = {
         <View className="flex-row items-center">
           {/* The check and the word together: the state never rests on colour alone. */}
           <View className="h-11 w-11 items-center justify-center rounded-xl bg-raised">
-            <Icon name="check-circle" size={22} color={colors.success} />
+            <DrawnCheck size={24} color={colors.success} stroke={2.2} />
           </View>
           <View className="ml-3 flex-1">
             <Text accessibilityRole="header" className="font-display text-display-sm text-ink">

@@ -12,6 +12,7 @@ import Animated, {
 import { EASE_OUT, SPRING } from "../../theme/motion";
 import { useTheme } from "../../theme/ThemeProvider";
 import { Icon } from "../Icon";
+import { DrawnCheck } from "../motion/DrawnCheck";
 
 /** How far the ring travels past the mark, as a share of the mark's size. */
 const RING_GROWTH = 0.6;
@@ -62,18 +63,10 @@ export function Celebrate({ size = 56 }: { size?: number }) {
   );
 }
 
-/** The same check, still: "saved", with no ring and no scale. */
+/** The same filled check for a plain "saved": the circle closes, then the tick draws (TR-08). */
 export function SavedCheck({ size = 56 }: { size?: number }) {
   const { colors } = useTheme();
-  return (
-    <View
-      importantForAccessibility="no-hide-descendants"
-      accessibilityElementsHidden
-      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" }}
-    >
-      <Icon name="check" size={Math.round(size * 0.55)} color={colors.onAccent} />
-    </View>
-  );
+  return <DrawnCheck size={size} color={colors.accent} fill={colors.accent} tickColor={colors.onAccent} stroke={2.4} />;
 }
 
 const styles = StyleSheet.create({
