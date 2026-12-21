@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
-import Animated from "react-native-reanimated";
+import Animated, { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { PlanSync } from "../api/contract";
@@ -10,7 +10,7 @@ import { useBilling } from "../billing/BillingProvider";
 import { openManageSubscription } from "../billing/manage";
 import { ctaLabel, disclosure, MONTHLY_SAVES, planName, PRO_CONFIRMING, priceLine, priceSummary, savingsPercent, trialLabel } from "../billing/plans";
 import { BillingError, ENTITLEMENT_PENDING, UNAVAILABLE_MESSAGE, type PlanId, type PlanOffer } from "../billing/types";
-import { Button } from "../components/Button";
+import { Button, MORPH_SUCCESS_MS } from "../components/Button";
 import { HEADER_HEIGHT } from "../components/Header";
 import { Icon } from "../components/Icon";
 import { IconButton } from "../components/motion/IconButton";
@@ -218,6 +218,8 @@ export function PaywallScreen() {
   const working = useRef(false);
   const recheckLatch = useRef(false);
   const noticeShake = useShake();
+  const [ctaDone, setCtaDone] = useState(false);
+  const reduced = useReducedMotion();
 
   const close = useCallback(() => goBack(router), [router]);
 
@@ -247,6 +249,11 @@ export function PaywallScreen() {
     setNotice(null);
     try {
       if (await step()) {
+        // Bought: the button (narrowed to its spinner) shows a check before the screen moves on (UX-06).
+        if (kind === "buy" && !reduced) {
+          setCtaDone(true);
+          await new Promise((r) => setTimeout(r, MORPH_SUCCESS_MS));
+        }
         const agreed = serverHasPro(await syncPlan());
         if (agreed) haptic.success();
         setSyncedPro(agreed);
@@ -266,6 +273,7 @@ export function PaywallScreen() {
     } finally {
       working.current = false;
       setBusy(null);
+      setCtaDone(false);
     }
   }
 
@@ -311,7 +319,8 @@ export function PaywallScreen() {
   // Pro is on, or turning on: no picker. (The store can report Pro a beat before a purchase
   // finishes; Manage subscription waits for it, so it doesn't flash up and vanish.)
   const max = me?.plan === "max";
-  if (me?.plan === "pro" || max || syncedPro) {
+  // While the button shows its check, the picker stays: the Pro screen follows it.
+  if (!ctaDone && (me?.plan === "pro" || max || syncedPro)) {
     // `from` keeps a shared reel's "back to the app it came from" once it is saved.
     const saveReel = reelText
       ? () => router.replace({ pathname: "/save-sheet", params: from ? { text: reelText, from } : { text: reelText } })
@@ -327,7 +336,7 @@ export function PaywallScreen() {
     );
   }
   // The store says Pro and the server doesn't yet. A purchase still in progress stays on the picker.
-  if ((proActive || justSubscribed) && !busy && !meQuery.isPending) {
+  if (!ctaDone && (proActive || justSubscribed) && !busy && !meQuery.isPending) {
     return (
       <ProState
         plan="pro"
@@ -430,6 +439,8 @@ export function PaywallScreen() {
               <Button
                 title={selected && !loading ? ctaLabel(selected) : "Continue"}
                 size="lg"
+                morph
+                success={ctaDone}
                 onPress={subscribe}
                 loading={busy === "buy"}
                 disabled={loading || !selected || unavailable || busy === "restore"}

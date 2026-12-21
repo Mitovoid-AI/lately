@@ -15,13 +15,13 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 
 import { useApi } from "../api/index";
 import { useAuth } from "../auth/AuthProvider";
 import { useBilling } from "../billing/BillingProvider";
 import { PRO_CONFIRMING } from "../billing/plans";
-import { Button } from "../components/Button";
+import { Button, MORPH_SUCCESS_MS } from "../components/Button";
 import { Chip } from "../components/Chip";
 import { EdgeFades } from "../components/EdgeFades";
 import { Icon, type IconName } from "../components/Icon";
@@ -170,6 +170,10 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
     if (pasteError) shakePaste(false);
   }, [pasteError, shakePaste]);
   const [busy, setBusy] = useState(shared);
+  // A save started from the link field keeps the field on screen: its Save button morphs.
+  const [formBusy, setFormBusy] = useState(false);
+  const [formDone, setFormDone] = useState(false);
+  const reduced = useReducedMotion();
   const [outcome, setOutcome] = useState<SaveOutcome | null>(null);
   const [savedText, setSavedText] = useState(text ?? "");
   const [note, setNote] = useState("");
@@ -207,10 +211,11 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
   );
 
   const save = useCallback(
-    async (t: string) => {
+    async (t: string, fromForm = false) => {
       if (inFlight.current) return;
       inFlight.current = true;
       setBusy(true);
+      setFormBusy(fromForm);
       setSavedText(t);
       try {
         const result = await createSave(t);
@@ -231,6 +236,11 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
             // The demo account comes with a library, so there "first" means the first save in it.
             const total = async () => (config.apiMode === "demo" ? 1 : (await api.getMe()).total_saves);
             void isFirstCard(firstCardStore, userId, total).then(setFirst);
+          }
+          // Typed or pasted: the Save button (narrowed to its spinner) shows a check first (UX-06).
+          if (fromForm && !reduced) {
+            setFormDone(true);
+            await new Promise((r) => setTimeout(r, MORPH_SUCCESS_MS));
           }
         }
         setOutcome(next);
@@ -266,9 +276,11 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
       } finally {
         inFlight.current = false;
         setBusy(false);
+        setFormBusy(false);
+        setFormDone(false);
       }
     },
-    [api, createSave, queryClient, queue, userId, firstCardStore, shared],
+    [api, createSave, queryClient, queue, userId, firstCardStore, shared, reduced],
   );
 
   // A share hands us the text: save immediately (once).
@@ -417,7 +429,7 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
     if (!typed) return;
     setPasteError(null);
     const found = readInstagramLink(typed);
-    save(found && found.kind !== "not_reel" ? found.url : typed);
+    save(found && found.kind !== "not_reel" ? found.url : typed, true);
   }
 
   async function pasteLink() {
@@ -435,7 +447,7 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
   // The saved sheet scrolls; with the keyboard up it may take only what the keyboard leaves.
   const scrollMax =
     keyboardHeight > 0 ? Math.max(180, Math.round(windowHeight - keyboardHeight - SHEET_CHROME)) : Math.round(windowHeight * 0.78);
-  const phase = busy || (shared && !outcome) ? "busy" : vanished ? "vanished" : outcome ? outcome.kind : "paste";
+  const phase = (busy && !formBusy) || (shared && !outcome) ? "busy" : vanished ? "vanished" : outcome ? outcome.kind : "paste";
 
   let content: ReactNode;
   if (phase === "busy") {
@@ -484,7 +496,15 @@ export function SaveSheetScreen({ firstCardStore = deviceStore }: { firstCardSto
             </Text>
           ) : null}
         </Animated.View>
-        <Button title="Save" onPress={submitPasted} disabled={!input.trim()} className="mt-4" />
+        <Button
+          title="Save"
+          morph
+          loading={formBusy}
+          success={formDone}
+          onPress={submitPasted}
+          disabled={!input.trim()}
+          className="mt-4"
+        />
         <Button title="Cancel" variant="ghost" onPress={close} className="mt-1" />
       </View>
     );
