@@ -55,3 +55,24 @@ export function useShake() {
   }, [x, reduced]);
   return { style, shake };
 }
+
+/**
+ * Squash and stretch for something sliding to a new spot (UX-08): it stretches along its path,
+ * more the farther it goes (up to `max`, as extra scale), and the spring back lands with a hint
+ * of squash. Read `amount` in the style as scaleX = 1 + amount. Still under Reduce Motion.
+ */
+export function useStretch(max: number) {
+  const reduced = useReducedMotion();
+  const amount = useSharedValue(0);
+  const stretch = useCallback(
+    (distance: number, size: number, duration: number) => {
+      if (reduced || distance === 0) return;
+      const peak = Math.min((Math.abs(distance) / size) * 0.35, max);
+      amount.set(
+        withSequence(withTiming(peak, { duration: duration * 0.45, easing: EASE_OUT }), withSpring(0, SPRING.release)),
+      );
+    },
+    [reduced, max, amount],
+  );
+  return { amount, stretch };
+}

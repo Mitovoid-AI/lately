@@ -6,6 +6,7 @@ import type { Preferences } from "../../api/contract";
 import { haptic } from "../../lib/haptics";
 import { DURATION, EASE_IN_OUT, EASE_OUT } from "../../theme/motion";
 import { useTheme } from "../../theme/ThemeProvider";
+import { useStretch } from "../motion/feedback";
 
 type Size = Preferences["text_size"];
 
@@ -34,6 +35,7 @@ export function TextSizeControl({
   const x = useSharedValue(0);
   const shown = useSharedValue(0);
   const placed = useRef(false);
+  const { amount: squish, stretch } = useStretch(0.5);
   const index = Math.max(0, sizes.findIndex((s) => s.size === value));
 
   useEffect(() => {
@@ -46,10 +48,15 @@ export function TextSizeControl({
       shown.set(withTiming(1, { duration: DURATION.state, easing: EASE_OUT }));
       return;
     }
+    // It stretches toward the new stop and lands with a little squash (UX-08).
+    stretch(target - x.get(), THUMB, 240);
     x.set(withTiming(target, { duration: 240, easing: EASE_IN_OUT }));
-  }, [index, width, sizes.length, x, shown]);
+  }, [index, width, sizes.length, x, shown, stretch]);
 
-  const thumbStyle = useAnimatedStyle(() => ({ opacity: shown.get(), transform: [{ translateX: x.get() }] }));
+  const thumbStyle = useAnimatedStyle(() => ({
+    opacity: shown.get(),
+    transform: [{ translateX: x.get() }, { scaleX: 1 + squish.get() }, { scaleY: 1 - 0.3 * squish.get() }],
+  }));
 
   function pick(size: Size) {
     if (size === value) return;
