@@ -27,7 +27,8 @@ type Wipe = (from: Point, change: () => void, to?: Scheme) => void;
 const WipeContext = createContext<Wipe>((_from, change) => change());
 export const useThemeWipe = () => useContext(WipeContext);
 
-type Run = Point & { uri: string; w: number; h: number; from: Scheme; change: () => void; phase: "showing" | "switched" };
+/** `pick` numbers each theme pick: a wipe only switches if no newer pick came while it got ready. */
+type Run = Point & { uri: string; w: number; h: number; from: Scheme; change: () => void; pick: number; phase: "showing" | "switched" };
 
 const release = (uri: string) => {
   try {
@@ -49,6 +50,7 @@ export function ThemeWipeProvider({ children }: { children: ReactNode }) {
   const root = useRef<View>(null);
   const size = useRef({ w: 0, h: 0 });
   const busy = useRef(false);
+  const latest = useRef(0);
   const [run, setRun] = useState<Run | null>(null);
   const radius = useSharedValue(0);
 
@@ -60,6 +62,8 @@ export function ThemeWipeProvider({ children }: { children: ReactNode }) {
 
   const wipe = useCallback<Wipe>(
     (from, change, to) => {
+      // Picks apply in the order they were made: a newer one cancels a wipe that hasn't switched yet.
+      const pick = ++latest.current;
       if (Platform.OS === "web" || reduced || busy.current || to === scheme || !size.current.w) {
         change();
         return;
@@ -67,12 +71,17 @@ export function ThemeWipeProvider({ children }: { children: ReactNode }) {
       busy.current = true;
       captureRef(root, { format: "jpg", quality: 0.9, result: "tmpfile" })
         .then((uri) => {
+          if (pick !== latest.current) {
+            busy.current = false;
+            release(uri);
+            return;
+          }
           radius.set(0);
-          setRun({ ...from, ...size.current, uri, from: scheme, change, phase: "showing" });
+          setRun({ ...from, ...size.current, uri, from: scheme, change, pick, phase: "showing" });
         })
         .catch(() => {
           busy.current = false;
-          change();
+          if (pick === latest.current) change();
         });
     },
     [reduced, scheme, radius],
@@ -83,7 +92,7 @@ export function ThemeWipeProvider({ children }: { children: ReactNode }) {
     if (run.phase === "showing") {
       // The snapshot never said it loaded: change without the wipe.
       const t = setTimeout(() => {
-        run.change();
+        if (run.pick === latest.current) run.change();
         finish(run.uri);
       }, WIPE_WAIT_MS);
       return () => clearTimeout(t);
@@ -146,6 +155,10 @@ export function ThemeWipeProvider({ children }: { children: ReactNode }) {
               onLoad={() => {
                 // The snapshot is on screen: switch the theme under it.
                 if (run.phase !== "showing") return;
+                if (run.pick !== latest.current) {
+                  finish(run.uri);
+                  return;
+                }
                 run.change();
                 setRun({ ...run, phase: "switched" });
               }}

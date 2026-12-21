@@ -123,7 +123,7 @@ function PreferencesPending({ failed, onRetry, retrying }: { failed: boolean; on
 }
 
 export function AccountScreen() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const router = useRouter();
   const api = useApi();
   const auth = useAuth();
@@ -375,9 +375,10 @@ export function AccountScreen() {
                     check
                     selected={prefs.theme === t.theme}
                     onPress={(e) => {
-                      // The new theme opens out from where the card was tapped (TR-01).
-                      if (prefs.theme === t.theme) return;
-                      const to = t.theme === "system" ? undefined : t.theme;
+                      // The new theme opens out from where the card was tapped (TR-01). Every tap is
+                      // still sent, in order, so quick taps end on the last one; re-picking System
+                      // keeps the scheme on screen, so it skips the wipe.
+                      const to = t.theme !== "system" ? t.theme : prefs.theme === "system" ? scheme : undefined;
                       wipeTheme({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }, () => update({ theme: t.theme }), to);
                     }}
                     top={

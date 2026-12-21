@@ -121,6 +121,36 @@ test("System that matches the phone takes the cover away without a wipe", async 
   expect(screen.queryByTestId("theme-wipe", HIDDEN)).toBeNull();
 });
 
+test("a newer pick made while a wipe gets ready wins: the older one never switches", async () => {
+  capture.mockResolvedValue("file:///cache/snap.jpg");
+  const toDark = jest.fn();
+  const toLight = jest.fn();
+  function TwoPicks() {
+    const wipe = useThemeWipe();
+    return (
+      <>
+        <Pressable accessibilityRole="button" accessibilityLabel="Dark" onPress={() => wipe({ x: 1, y: 1 }, toDark, "dark")} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Light" onPress={() => wipe({ x: 1, y: 1 }, toLight, "light")} />
+      </>
+    );
+  }
+  await render(
+    <ThemeProvider>
+      <ThemeWipeProvider>
+        <TwoPicks />
+      </ThemeWipeProvider>
+    </ThemeProvider>,
+  );
+  await fireEvent(screen.getByTestId("theme-wipe-root"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
+  await act(async () => fireEvent.press(screen.getByRole("button", { name: "Dark" })));
+  // Light (already on screen) is picked before Dark's snapshot shows: it applies at once.
+  await fireEvent.press(screen.getByRole("button", { name: "Light" }));
+  expect(toLight).toHaveBeenCalledTimes(1);
+  await snapshotLoads();
+  expect(toDark).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("theme-wipe", HIDDEN)).toBeNull();
+});
+
 test("a snapshot that never shows still changes the theme", async () => {
   capture.mockResolvedValue("file:///cache/snap.jpg");
   const change = jest.fn();
