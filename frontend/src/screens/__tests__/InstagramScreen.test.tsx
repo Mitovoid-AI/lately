@@ -7,7 +7,7 @@ import { ApiError, type InstagramLink } from "../../api/contract";
 import { INSTAGRAM_CODE_MS } from "../../api/demo";
 import { NOW } from "../../test/fixtures";
 import { demoApi, renderWithProviders } from "../../test/render";
-import { InstagramScreen, LINK_POLL_MS } from "../InstagramScreen";
+import { CONNECTED_MOMENT_MS, InstagramScreen, LINK_POLL_MS } from "../InstagramScreen";
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true };
 // useFocusEffect as the router runs it: the effect while the screen is in front, its cleanup on leaving.
@@ -217,6 +217,9 @@ test("required: once the code arrives, Home opens (replace, so Back can't return
   await tick(LINK_POLL_MS);
   await tick(LINK_POLL_MS);
   expect(await screen.findByText("Connected")).toBeTruthy();
+  // The flow ends on "Connected" for a moment, then Home opens (UX-18).
+  expect(mockRouter.replace).not.toHaveBeenCalled();
+  await tick(CONNECTED_MOMENT_MS);
   expect(mockRouter.replace).toHaveBeenCalledWith("/");
 });
 

@@ -29,6 +29,12 @@ export const LINK_POLL_MS = 3000;
 const LINKED_TEXT = "Instagram connected";
 
 /**
+ * Required flow (a new account's first screen): how long "Connected" stays up before Home opens,
+ * so the flow ends on the win (UX-18) instead of cutting away the moment it happens.
+ */
+export const CONNECTED_MOMENT_MS = 1000;
+
+/**
  * "Expires in 15 minutes" / "Expires in 1 minute", to the nearest minute (the clock it is read
  * against ticks every 10 s, so a fresh code never reads 16) and never 0.
  */
@@ -72,9 +78,6 @@ export function InstagramScreen({ required = false }: { required?: boolean } = {
 
   // Required: connected (or the feature is off, so there's nothing to connect) means Home.
   const done = !!link && (link.linked || !link.enabled || !link.handle);
-  useEffect(() => {
-    if (required && done) router.replace("/");
-  }, [required, done, router]);
 
   const [signingOut, setSigningOut] = useState(false);
   async function signOut() {
@@ -91,13 +94,27 @@ export function InstagramScreen({ required = false }: { required?: boolean } = {
 
   // The code arrived while it was on screen: say so, with the success haptic.
   const sawCode = useRef(false);
+  const justLinked = useRef(false);
   useEffect(() => {
     if (link?.linked && sawCode.current) {
       haptic.success();
       AccessibilityInfo.announceForAccessibility(LINKED_TEXT);
+      justLinked.current = true;
     }
     sawCode.current = codeLive;
   }, [link?.linked, codeLive]);
+
+  // Required: Home opens once connected. Connected just now (the code arrived on this screen):
+  // "Connected" holds for a moment first. Already connected, or nothing to connect: at once.
+  useEffect(() => {
+    if (!required || !done) return;
+    if (!justLinked.current) {
+      router.replace("/");
+      return;
+    }
+    const t = setTimeout(() => router.replace("/"), CONNECTED_MOMENT_MS);
+    return () => clearTimeout(t);
+  }, [required, done, router]);
 
   const connect = useMutation({
     mutationFn: () => api.createInstagramCode(),
@@ -192,7 +209,10 @@ export function InstagramScreen({ required = false }: { required?: boolean } = {
         </View>
         <Text className="mt-6 font-sans-semibold text-body text-ink">To save a reel</Text>
         <Text className="mt-1 font-sans text-body text-ink-2">{`In Instagram, tap Share on a reel, then send it to @${link.handle}.`}</Text>
-        <Button title="Disconnect" variant="secondary" icon="link-off" onPress={() => setConfirmDisconnect(true)} className="mt-8" />
+        {/* Required: this is the moment before Home opens, not a settings page. */}
+        {required ? null : (
+          <Button title="Disconnect" variant="secondary" icon="link-off" onPress={() => setConfirmDisconnect(true)} className="mt-8" />
+        )}
       </>
     );
   } else if (link.code && codeLive) {
