@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Platform, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import Animated from "react-native-reanimated";
 
 import type { CuratedFeed } from "../../api/contract";
 import { useApi } from "../../api/index";
@@ -7,6 +8,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { scrims } from "../../theme/tokens";
 import { EdgeFades } from "../EdgeFades";
 import { PressableScale } from "../motion/PressableScale";
+import { DepthItem, useRailScroll } from "../motion/RailDepth";
 import { Reveal } from "../motion/Reveal";
 import { Skeleton, SkeletonGroup } from "../Skeleton";
 import { Thumb } from "../Thumb";
@@ -18,6 +20,8 @@ import { Thumb } from "../Thumb";
 const TILE_W = 120;
 const TILE_ASPECT = 3 / 4;
 const GAP = 12;
+/** Side padding of the row. */
+const ROW_PAD = 16;
 /** Space above the section (Home's top block to this row). */
 const SECTION_GAP = 16;
 /** Most tiles in the row, and the fewest that make it worth showing at all. */
@@ -154,6 +158,7 @@ export function BackForYou({
 }) {
   const api = useApi();
   const { colors } = useTheme();
+  const rail = useRailScroll();
   // The same key as the Curated screen, so the two share one request.
   const feed = useQuery({ queryKey: ["curated"], queryFn: () => api.getCurated() });
   // By design a failed feed is not an error here: Home is complete without this row, and the
@@ -173,18 +178,23 @@ export function BackForYou({
         </PressableScale>
       </View>
       <View className="mt-1">
-        <ScrollView
+        <Animated.ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           decelerationRate="fast"
           snapToInterval={tileWidth + GAP}
           snapToAlignment="start"
           contentContainerStyle={styles.row}
+          onScroll={rail.onScroll}
+          scrollEventThrottle={16}
+          onLayout={rail.onLayout}
         >
-          {tiles.map((m) => (
-            <Tile key={m.key} memory={m} width={tileWidth} onOpen={onOpen} />
+          {tiles.map((m, i) => (
+            <DepthItem key={m.key} index={i} width={tileWidth} gap={GAP} pad={ROW_PAD} rail={rail}>
+              <Tile memory={m} width={tileWidth} onOpen={onOpen} />
+            </DepthItem>
           ))}
-        </ScrollView>
+        </Animated.ScrollView>
         <EdgeFades color={colors.canvas} />
       </View>
     </Reveal>
@@ -192,7 +202,7 @@ export function BackForYou({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: GAP, paddingHorizontal: 16 },
+  row: { flexDirection: "row", gap: GAP, paddingHorizontal: ROW_PAD },
   text: { position: "absolute", left: 10, right: 10, bottom: 10 },
   kicker: { marginBottom: 2 },
   // Android: no font padding, so the title sits on its 18 pt lines over the photo (two at most).

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "expo-router";
-import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { RefreshControl, Text, View } from "react-native";
 import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -9,6 +9,7 @@ import { useApi } from "../api/index";
 import { Header } from "../components/Header";
 import { sentence } from "../components/home/BackForYou";
 import { PressableScale } from "../components/motion/PressableScale";
+import { DepthItem, useRailScroll } from "../components/motion/RailDepth";
 import { Reveal } from "../components/motion/Reveal";
 import { ReelCard, ZoomLink, cardTitle } from "../components/ReelCard";
 import { Skeleton, SkeletonGroup, SkeletonRow } from "../components/Skeleton";
@@ -65,6 +66,7 @@ function ListRow({ save, now }: { save: Save; now: number }) {
 
 function Section({ section, now, index }: { section: CuratedSection; now: number; index: number }) {
   const { colors } = useTheme();
+  const rail = useRailScroll();
   if (section.saves.length === 0) return null;
   return (
     <Reveal index={index} style={{ marginTop: SECTION_GAP }}>
@@ -74,20 +76,23 @@ function Section({ section, now, index }: { section: CuratedSection; now: number
       {section.subtitle ? <Text className="mt-0.5 px-4 font-sans text-meta text-ink-2">{section.subtitle}</Text> : null}
       {section.kind === "row" ? (
         <View className="mt-3">
-          <ScrollView
+          <Animated.ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             decelerationRate="fast"
             snapToInterval={ROW_CARD + 12}
             snapToAlignment="start"
             contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
+            onScroll={rail.onScroll}
+            scrollEventThrottle={16}
+            onLayout={rail.onLayout}
           >
-            {section.saves.map((s) => (
-              <View key={s.id} style={{ width: ROW_CARD }}>
+            {section.saves.map((s, i) => (
+              <DepthItem key={s.id} index={i} width={ROW_CARD} gap={12} pad={16} rail={rail}>
                 <ReelCard save={s} now={now} href={`/reel/${s.id}`} />
-              </View>
+              </DepthItem>
             ))}
-          </ScrollView>
+          </Animated.ScrollView>
           <EdgeFades color={colors.canvas} />
         </View>
       ) : (
